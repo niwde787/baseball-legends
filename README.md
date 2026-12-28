@@ -23,7 +23,7 @@ There are no API keys, no server and no paid services. Teams and seasons are sav
 
 ## Pictures
 
-By default the game loads pictures from the `players`, `teams` and `stadiums` branches of `niwde787/baseball-legends`. If they can't be reached, it draws its own instead. To stop depending on that repo, run `npm run fetch-art` once while it's reachable, then put `VITE_ART_BASE=./art` in a file named `.env.local`.
+By default the game loads pictures from the `players`, `teams` and `stadiums` branches of `niwde787/baseball-legends`. If they can't be reached, it draws its own instead. `src/ui/pictures.ts` lists which players have a portrait: when you upload another one, add its number there. To stop depending on that repo, run `npm run fetch-art` once while it's reachable, then put `VITE_ART_BASE=./art` in a file named `.env.local`.
 
 ## How it's laid out
 

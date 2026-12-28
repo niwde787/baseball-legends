@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { identities } from '../engine/data/teams';
 import type { EraId, Player, Stadium } from '../engine/types';
+import { NO_PHOTO, PORTRAITS } from './pictures';
 
 const BASE: string = import.meta.env.VITE_ART_BASE ?? 'https://raw.githubusercontent.com/niwde787/baseball-legends/refs/heads';
 
@@ -33,7 +34,7 @@ export function Portrait({ player, size = 44 }: { player: Player; size?: number 
   );
   return (
     <span className="shrink-0" style={style}>
-      <Picture key={player.id} path={`players/id${player.id}.webp`} alt="" className="size-full rounded-full bg-white object-cover" fallback={drawn} />
+      {PORTRAITS.has(player.id) ? <Picture key={player.id} path={`players/id${player.id}.webp`} alt="" className="size-full rounded-full bg-white object-cover object-top" fallback={drawn} /> : drawn}
     </span>
   );
 }
@@ -64,7 +65,7 @@ export function Badge({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-export const ParkPhoto = ({ stadium }: { stadium: Stadium }) => <Picture key={stadium.name} path={`stadiums/JPG/${stadium.image}`} alt={stadium.name} className="mt-3 aspect-video w-full rounded-sm object-cover" fallback={null} />;
+export const ParkPhoto = ({ stadium }: { stadium: Stadium }) => NO_PHOTO.has(stadium.name) ? null : <Picture key={stadium.name} path={`stadiums/JPG/${stadium.image}`} alt={stadium.name} className="mt-3 aspect-video w-full rounded-sm object-cover" fallback={null} />;
 
 // --- Ballparks, drawn from their real dimensions ----------------------------------------------------
 

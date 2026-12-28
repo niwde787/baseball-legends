@@ -8,9 +8,9 @@ const read = (name) => readFile(new URL(`../src/engine/data/${name}.ts`, import.
 const all = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
 
 const files = [
-  ...all(await read('players'), /\{ id: (\d+),/g).map((id) => `players/id${id}.webp`),
+  ...(await readFile(new URL('../src/ui/pictures.ts', import.meta.url), 'utf8')).split(']')[0].split('[')[1].match(/\d+/g).map((id) => `players/id${id}.webp`),
   ...all(await read('teams'), /image: '([^']+)'/g).map((f) => `teams/${f}`),
-  ...all(await read('stadiums'), /image: '([^']+)'/g).map((f) => `stadiums/JPG/${f}`),
+  ...all(await read('stadiums'), /image: '([^']+)'/g).filter((f) => f !== 'SportsmansPark.jpg').map((f) => `stadiums/JPG/${f}`),
 ];
 let saved = 0;
 const missing = [];
