@@ -6,14 +6,16 @@ import { useCallback, useMemo, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { getStadium, stadiums } from '../engine/data/stadiums';
 import { createRng, randomSeed } from '../engine/rng';
+import { careerAverage, careerEra, formatRate } from '../engine/stats';
 import {
-  assign, battingRating, canAdd, emptySlots, fillTeam, isComplete, isPitcherSlot, pitchingRating, PRESETS, remove, rosterIds, slotRating, suggestOrder, teamProblems, teamRating,
+  assign, battingRating, canAdd, fillTeam, isComplete, isPitcherSlot, pitchingRating, PRESETS, remove, rosterIds, slotRating, suggestOrder, teamProblems, teamRating,
 } from '../engine/teams';
 import { FIELD_SLOTS, RELIEF_SLOTS, STARTER_SLOTS, type Player, type Slot, type Team } from '../engine/types';
 import { useGame, type Mode } from '../store/game';
 import { Badge, Ballpark, ParkPhoto, Portrait } from './art';
 import { Tabs } from './bits';
 import { PlayerPicker } from './PlayerPicker';
+import { goStep, STEPS, useStep, type Step } from './route';
 
 const SLOT_NAMES: Record<Slot, string> = {
   C: 'Catcher', '1B': 'First base', '2B': 'Second base', '3B': 'Third base', SS: 'Shortstop', LF: 'Left field', CF: 'Center field', RF: 'Right field', DH: 'Designated hitter',
@@ -25,57 +27,103 @@ const COPY: Record<Mode, { title: string; action: string }> = {
   series: { title: 'Set up your series', action: 'Start the series' },
   season: { title: 'Build your club', action: 'Start the season' },
 };
+const STEP_NAMES: Record<Step, string> = { lineup: 'Lineup', order: 'Batting order', rotation: 'Rotation', bullpen: 'Bullpen', ballpark: 'Ballpark' };
+const STEP_SLOTS: Record<Step, readonly Slot[]> = { lineup: FIELD_SLOTS, order: [], rotation: STARTER_SLOTS, bullpen: RELIEF_SLOTS, ballpark: [] };
+const batLine = (p: Player) => `${formatRate(careerAverage(p.batting!))} AVG, ${p.batting!.hr} HR`;
+const armLine = (p: Player) => `${careerEra(p.pitching!).toFixed(2)} ERA, ${p.pitching!.w}-${p.pitching!.l}${p.pitching!.sv >= 50 ? `, ${p.pitching!.sv} SV` : ''}`;
+const NOBODY: Team = { name: '', roster: {}, order: [], stadium: '' };
+
+const missing = (team: Team, step: Step) => STEP_SLOTS[step].filter((s) => team.roster[s] === undefined).length;
 
 export function Setup() {
   const { mode, teams, setTeam, swapTeams, playGame, startSeries, startSeason } = useGame();
+  const step = useStep();
   const [shown, setShown] = useState<'0' | '1'>('0');
   const solo = mode === 'season';
+  const sides = solo ? [0] as const : [0, 1] as const;
   const roles = mode === 'game' ? ['Away', 'Home'] : ['Home field', 'Challenger'];
-  const waiting = (solo ? [teams[0]] : teams).filter((t) => !isComplete(t));
+  const used = sides.map((i) => teams[i]);
+  const waiting = used.filter((t) => !isComplete(t));
   const start = { game: playGame, series: startSeries, season: startSeason }[mode];
+  const at = STEPS.indexOf(step);
+  const next = STEPS[at + 1];
+  // One game is played in one park, so that screen only asks once.
+  const onePark = step === 'ballpark' && (mode === 'game' || solo);
+  const parkSide = mode === 'game' ? 1 : 0;
+
+  const status = waiting.length > 0
+    ? waiting.map((t) => `${t.name || 'Unnamed team'}: ${teamProblems(t).join(' and ')} to go.`).join(' ')
+    : next ? 'Both sides are ready.' : mode === 'series' ? `${teams[0].name} host games 1, 2, 6 and 7.` : solo ? 'Nine rivals, 90 games, then a championship.' : `${teams[0].name} at ${teams[1].name}, ${teams[1].stadium}.`;
 
   return (
     <div className="pb-32">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl">{COPY[mode].title}</h1>
-        {!solo && <button className="btn btn-line" onClick={swapTeams}><ArrowLeftRight className="size-5" aria-hidden />Swap sides</button>}
+        <h1 className="text-xl text-dim">{COPY[mode].title}</h1>
+        {!solo && step === 'lineup' && <button className="btn btn-line min-h-10 px-3.5" onClick={swapTeams}><ArrowLeftRight className="size-5" aria-hidden />Swap sides</button>}
       </div>
-      {!solo && (
-        <div className="mb-4 lg:hidden">
-          <Tabs label="Team" value={shown} onChange={setShown} tabs={teams.map((t, i) => ({ id: String(i) as '0' | '1', label: `${roles[i]}: ${t.name || 'Unnamed'}` }))} />
-        </div>
-      )}
-      <div className={solo ? 'mx-auto max-w-2xl' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-2'}>
-        {(solo ? [0] as const : [0, 1] as const).map((i) => (
-          <div key={i} className={`min-w-0 ${!solo && shown !== String(i) ? 'hidden lg:block' : ''}`}>
-            <TeamPanel team={teams[i]} role={solo ? 'Your club' : roles[i]!} taken={solo ? NOBODY : teams[i === 0 ? 1 : 0]} onChange={(t) => setTeam(i, t)} />
+
+      <nav aria-label="Setup steps" className="mb-6">
+        <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
+          {STEPS.map((s, i) => {
+            const gaps = used.reduce((sum, t) => sum + missing(t, s), 0);
+            return (
+              <li key={s}>
+                <button aria-current={s === step ? 'step' : undefined} onClick={() => goStep(s)} className="group block w-full rounded-md pt-1 pb-1 text-left" aria-label={`${STEP_NAMES[s]}${gaps ? `, ${gaps} to choose` : ''}`}>
+                  <span className={`block h-1.5 rounded-full transition-colors ${s === step ? 'bg-stitch' : i < at ? 'bg-chalk/60' : 'bg-chalk/15 group-hover:bg-chalk/30'}`} />
+                  <span className={`mt-2 block text-xs leading-tight font-semibold sm:text-base ${s === step ? '' : 'text-dim'}`}>{STEP_NAMES[s]}{gaps > 0 && <span className="text-gold"> {gaps} open</span>}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      <h2 className="mb-4 text-4xl sm:text-5xl">{step === 'ballpark' && mode === 'series' ? 'Ballparks' : STEP_NAMES[step]}</h2>
+
+      {onePark ? <ParkGallery team={teams[parkSide]} onChange={(stadium) => setTeam(parkSide, { ...teams[parkSide], stadium })} /> : (
+        <>
+          {!solo && (
+            <div className="mb-4 lg:hidden">
+              <Tabs label="Team" value={shown} onChange={setShown} tabs={teams.map((t, i) => ({ id: String(i) as '0' | '1', label: `${roles[i]}: ${t.name || 'Unnamed'}` }))} />
+            </div>
+          )}
+          <div className={solo ? 'mx-auto max-w-2xl' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-2'}>
+            {sides.map((i) => (
+              <div key={i} className={`min-w-0 ${!solo && shown !== String(i) ? 'hidden lg:block' : ''}`}>
+                <TeamPanel single={mode === 'game'} step={step} team={teams[i]} role={solo ? 'Your club' : roles[i]!} taken={solo ? NOBODY : teams[i === 0 ? 1 : 0]} onChange={(t) => setTeam(i, t)} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </>
+      )}
+
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/85 backdrop-blur-xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <p className="text-base leading-tight text-dim" role="status">
-            {waiting.length === 0
-              ? mode === 'series' ? `${teams[0].name} host games 1, 2, 6 and 7.` : solo ? 'Nine rivals, 90 games, then a championship.' : `At ${teams[1].stadium}.`
-              : waiting.map((t) => `${t.name || 'Unnamed team'}: ${teamProblems(t).join(' and ')} to go.`).join(' ')}
-          </p>
-          <button className="btn btn-main min-w-36 shrink-0 text-lg" disabled={waiting.length > 0} onClick={start}>{COPY[mode].action}</button>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <p className={`min-w-0 flex-1 text-sm leading-tight text-dim sm:text-base ${next && waiting.length === 0 ? 'max-sm:sr-only' : ''}`} role="status">{solo && next && waiting.length === 0 ? 'Your club is ready.' : status}</p>
+          {at > 0 && <button className="btn btn-line shrink-0" onClick={() => goStep(STEPS[at - 1]!)}>Back</button>}
+          {next
+            ? <button className="btn btn-main min-w-36 shrink-0 text-lg max-sm:flex-1" onClick={() => goStep(next)}>Next: {STEP_NAMES[next].toLowerCase()}</button>
+            : <button className="btn btn-main min-w-36 shrink-0 text-lg" disabled={waiting.length > 0} onClick={start}>{COPY[mode].action}</button>}
         </div>
       </div>
     </div>
   );
 }
 
-const NOBODY: Team = { name: '', roster: {}, order: [], stadium: '' };
-
-function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: string; taken: Team; onChange: (team: Team) => void }) {
+function TeamPanel({ single, step, team, role, taken: rival, onChange }: { single: boolean; step: Step; team: Team; role: string; taken: Team; onChange: (team: Team) => void }) {
   const [slot, setSlot] = useState<Slot | null>(null);
   const taken = useMemo(() => rosterIds(rival), [rival]);
   const rating = teamRating(team);
-  const open = emptySlots(team).length;
-  const fill = (base: Team, style: 'best' | 'random', eras?: (typeof PRESETS)[number]['eras']) =>
-    onChange(fillTeam(base, { rng: createRng(randomSeed()), taken, style, ...(eras ? { eras } : {}) }));
+  const slots = STEP_SLOTS[step];
+  const open = missing(team, step);
   const blank: Team = { ...team, roster: {}, order: [] };
+  const fill = (base: Team, style: 'best' | 'random', eras?: (typeof PRESETS)[number]['eras']) => fillTeam(base, { rng: createRng(randomSeed()), taken, style, ...(eras ? { eras } : {}) });
+  /** Fills this screen's spots only, and leaves the other screens as they are. */
+  const fillHere = (base: Team) => {
+    const full = fill(base, 'best');
+    onChange(slots.reduce((t, s) => (t.roster[s] === undefined && full.roster[s] !== undefined ? assign(t, s, full.roster[s]) : t), base));
+  };
+  const clearHere = () => onChange(slots.reduce((t, s) => remove(t, s), team));
 
   const allowed = useCallback((p: Player) => slot !== null && !taken.has(p.id) && team.roster[slot] !== p.id && canAdd(team, p, slot), [slot, taken, team]);
   const arm = slot !== null && isPitcherSlot(slot);
@@ -83,7 +131,7 @@ function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: s
 
   return (
     <section aria-label={role} className="rounded-2xl glass p-3 sm:p-4">
-      <div className="flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-3">
         <Badge name={team.name} size={52} />
         <label className="min-w-0 flex-1">
           <span className="block text-base text-dim">{role}</span>
@@ -94,18 +142,28 @@ function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: s
         </dl>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Quick teams">
-        {PRESETS.map((p) => <button key={p.id} className="btn btn-line min-h-10 px-3.5" onClick={() => fill(blank, 'best', p.eras)}>{p.label}</button>)}
-        <button className="btn btn-line min-h-10 px-3.5" onClick={() => fill(blank, 'random')}>Random</button>
-        {open > 0 && open < 21 && <button className="btn min-h-10 bg-gold px-3.5 text-navy" onClick={() => fill(team, 'best')}>Fill {open} empty {open === 1 ? 'spot' : 'spots'}</button>}
-        {open < 21 && <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(blank)}>Clear</button>}
-      </div>
-
-      <SlotGroup title="Lineup" slots={FIELD_SLOTS} team={team} onOpen={setSlot} onRemove={(s) => onChange(remove(team, s))} />
-      <SlotGroup title="Rotation" slots={STARTER_SLOTS} team={team} onOpen={setSlot} onRemove={(s) => onChange(remove(team, s))} />
-      <SlotGroup title="Bullpen" slots={RELIEF_SLOTS} team={team} onOpen={setSlot} onRemove={(s) => onChange(remove(team, s))} />
-      <BattingOrder team={team} onChange={(order) => onChange({ ...team, order })} />
-      <ParkPicker team={team} onChange={(stadium) => onChange({ ...team, stadium })} />
+      {step === 'lineup' && (
+        <div className="mb-4">
+          <p className="mb-2 text-dim">Start from a full roster, or pick your own.</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick teams">
+            {PRESETS.map((p) => <button key={p.id} className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(fill(blank, 'best', p.eras))}>{p.label}</button>)}
+            <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(fill(blank, 'random'))}>Random</button>
+          </div>
+        </div>
+      )}
+      {slots.length > 0 && (
+        <>
+          {step === 'rotation' && <p className="mb-3 text-dim">{single ? 'One of these six starts, picked at random each game.' : 'They take turns starting, in this order.'}</p>}
+          {step === 'bullpen' && <p className="mb-3 text-dim">Setup men get the 7th and 8th of a close game. The closer protects a late lead.</p>}
+          <SlotGroup slots={slots} team={team} onOpen={setSlot} onRemove={(s) => onChange(remove(team, s))} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {open > 0 && <button className="btn min-h-10 bg-gold px-3.5 text-navy" onClick={() => fillHere(team)}>Fill {open} empty {open === 1 ? 'spot' : 'spots'}</button>}
+            {open < slots.length && <button className="btn btn-line min-h-10 px-3.5" onClick={clearHere}>Clear {STEP_NAMES[step].toLowerCase()}</button>}
+          </div>
+        </>
+      )}
+      {step === 'order' && <BattingOrder team={team} onChange={(order) => onChange({ ...team, order })} />}
+      {step === 'ballpark' && <ParkGallery team={team} compact onChange={(stadium) => onChange({ ...team, stadium })} />}
 
       {slot && (
         <PlayerPicker title={SLOT_NAMES[slot]} side={arm ? 'arm' : 'bat'} rating={rate} allowed={allowed} onClose={() => setSlot(null)} onPick={(p) => { onChange(assign(team, slot, p.id)); setSlot(null); }} />
@@ -114,11 +172,9 @@ function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: s
   );
 }
 
-function SlotGroup({ title, slots, team, onOpen, onRemove }: { title: string; slots: readonly Slot[]; team: Team; onOpen: (slot: Slot) => void; onRemove: (slot: Slot) => void }) {
+function SlotGroup({ slots, team, onOpen, onRemove }: { slots: readonly Slot[]; team: Team; onOpen: (slot: Slot) => void; onRemove: (slot: Slot) => void }) {
   return (
-    <>
-      <h2 className="mt-5 mb-2 text-xl">{title}</h2>
-      <ul className="divide-y divide-rail overflow-hidden rounded-xl bg-plate/70">
+    <ul className="divide-y divide-rail overflow-hidden rounded-xl bg-plate/70">
         {slots.map((slot) => {
           const id = team.roster[slot];
           const player = id === undefined ? null : getPlayer(id);
@@ -129,7 +185,7 @@ function SlotGroup({ title, slots, team, onOpen, onRemove }: { title: string; sl
                 {player ? (
                   <>
                     <Portrait player={player} size={36} />
-                    <span className="min-w-0 flex-1 truncate text-lg font-semibold">{player.name}</span>
+                    <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-lg font-semibold">{player.name}</span><span className="block truncate text-sm text-dim">{isPitcherSlot(slot) ? armLine(player) : batLine(player)}</span></span>
                     <span className="num text-xl">{slotRating(player, slot)}</span>
                   </>
                 ) : (
@@ -140,8 +196,7 @@ function SlotGroup({ title, slots, team, onOpen, onRemove }: { title: string; sl
             </li>
           );
         })}
-      </ul>
-    </>
+    </ul>
   );
 }
 
@@ -151,19 +206,19 @@ function BattingOrder({ team, onChange }: { team: Team; onChange: (order: number
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  if (team.order.length < 2) return null;
+  if (team.order.length < 2) return <p className="py-4 text-dim">Choose your lineup first. Then you can set who bats where.</p>;
   const move = (from: number, to: number) => onChange(arrayMove(team.order, from, to));
   const drop = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) move(team.order.indexOf(Number(active.id)), team.order.indexOf(Number(over.id))); };
   return (
     <>
-      <div className="mt-5 mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-xl">Batting order</h2>
-        {team.order.length === 9 && <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(suggestOrder(team))}>Suggest an order</button>}
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-dim">Drag players, or use the arrows.</p>
+        {team.order.length === 9 && <button className="btn btn-line min-h-10 shrink-0 px-3.5" onClick={() => onChange(suggestOrder(team))}>Suggest an order</button>}
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
         <SortableContext items={team.order} strategy={verticalListSortingStrategy}>
           <ol className="divide-y divide-rail overflow-hidden rounded-xl bg-plate/70">
-            {team.order.map((id, i) => <Batter key={id} id={id} index={i} last={i === team.order.length - 1} move={move} />)}
+            {team.order.map((id, i) => <Batter key={id} id={id} index={i} last={i === team.order.length - 1} spot={FIELD_SLOTS.find((s) => team.roster[s] === id)} move={move} />)}
           </ol>
         </SortableContext>
       </DndContext>
@@ -171,14 +226,15 @@ function BattingOrder({ team, onChange }: { team: Team; onChange: (order: number
   );
 }
 
-function Batter({ id, index, last, move }: { id: number; index: number; last: boolean; move: (from: number, to: number) => void }) {
+function Batter({ id, index, last, spot, move }: { id: number; index: number; last: boolean; spot: Slot | undefined; move: (from: number, to: number) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const { name } = getPlayer(id);
+  const player = getPlayer(id);
+  const { name } = player;
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`flex min-h-12 items-center gap-2 pl-2 ${isDragging ? 'relative z-10 bg-rail' : ''}`}>
       <button className="grid size-11 touch-none place-items-center text-dim" aria-label={`Drag ${name}`} {...attributes} {...listeners}><GripVertical className="size-5" /></button>
       <span className="num w-5 text-xl text-dim">{index + 1}</span>
-      <span className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</span>
+      <span className="min-w-0 flex-1 py-1.5 leading-tight"><span className="block truncate text-lg font-semibold">{name}</span><span className="block truncate text-sm text-dim">{spot && `${spot}, `}{batLine(player)}</span></span>
       <button className="btn size-11 px-0 text-dim hover:text-chalk" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label={`Move ${name} up`}><ArrowUp className="size-5" /></button>
       <button className="btn size-11 px-0 text-dim hover:text-chalk" disabled={last} onClick={() => move(index, index + 1)} aria-label={`Move ${name} down`}><ArrowDown className="size-5" /></button>
     </li>
@@ -201,18 +257,30 @@ export function ParkFacts({ name }: { name: string }) {
   );
 }
 
-function ParkPicker({ team, onChange }: { team: Team; onChange: (name: string) => void }) {
+/** Every park, drawn to the same scale from its real dimensions. */
+function ParkGallery({ team, compact = false, onChange }: { team: Team; compact?: boolean; onChange: (name: string) => void }) {
+  const chosen = getStadium(team.stadium);
   return (
-    <>
-      <h2 className="mt-5 mb-2 text-xl">Home park</h2>
-      <select className="field text-lg font-semibold" aria-label="Home park" value={team.stadium} onChange={(e) => onChange(e.target.value)}>
-        {stadiums.map((s) => <option key={s.name}>{s.name}</option>)}
-      </select>
-      <ParkPhoto stadium={getStadium(team.stadium)} />
-      <div className="mt-3 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-4">
-        <Ballpark stadium={getStadium(team.stadium)} labels className="w-full" />
-        <ParkFacts name={team.stadium} />
+    <div className={compact ? '' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}>
+      <div className={compact ? 'mb-4' : 'glass rounded-2xl p-4 lg:sticky lg:top-4'} aria-live="polite">
+        <p className="text-dim">{compact ? 'Home park' : `Home of the ${team.name}`}</p>
+        <p className="num text-3xl leading-tight">{chosen.name}</p>
+        <ParkPhoto stadium={chosen} />
+        <div className="mt-3 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-4">
+          <Ballpark stadium={chosen} labels className="w-full" />
+          <ParkFacts name={chosen.name} />
+        </div>
       </div>
-    </>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Choose a park">
+        {stadiums.map((s) => (
+          <li key={s.name}>
+            <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-plate/80 p-3 text-left transition-colors hover:bg-[#1b2b52] aria-pressed:bg-chalk aria-pressed:text-navy">
+              <Ballpark stadium={s} className="w-full" />
+              <span className="leading-tight font-semibold">{s.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

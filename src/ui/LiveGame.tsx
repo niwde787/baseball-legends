@@ -1,20 +1,26 @@
-import { FastForward, Pause, Play, SkipForward } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { FastForward, Pause, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { ordinal } from '../engine/game';
 import { seriesWinner } from '../engine/series';
 import { careerEra, lineSummary } from '../engine/stats';
 import type { GameResult, PlayEvent } from '../engine/types';
+import { byImpact, scoringPlays, type ScoringPlay } from '../engine/winChance';
 import { useGame, type Live } from '../store/game';
 import { Badge, Portrait } from './art';
 import { nudge } from './Backdrop';
 import { BoxScore } from './BoxScore';
 import { slash } from './PlayerPicker';
 import { go } from './route';
-import { Plate } from './bits';
+import { Plate, Tabs } from './bits';
+import { cuesFor, tension } from './sound/cues';
+import { sound } from './sound/player';
 import { boardAt, Scoreboard } from './Scoreboard';
 
 const SPEEDS = [{ label: '1×', delay: 1500 }, { label: '2×', delay: 700 }, { label: '5×', delay: 260 }] as const;
+
+/** Big plays get time to breathe before the next one. */
+const beat = ({ outcome, runs }: PlayEvent) => (outcome === 'homer' ? 3 : runs ? 2 : outcome === 'double' || outcome === 'triple' || outcome === 'doublePlay' ? 1.5 : 1);
 
 export function LiveGame() {
   const live = useGame((s) => s.live);
@@ -33,10 +39,9 @@ function Playback({ live }: { live: Live }) {
 
   useEffect(() => {
     if (!playing || done) return;
-    // Let a scoring play breathe before moving on.
-    const timer = setTimeout(() => setShown((n) => n + 1), SPEEDS[speed]!.delay * (now.runs ? 1.7 : 1));
+    const timer = setTimeout(() => setShown((n) => n + 1), SPEEDS[speed]!.delay * beat(now));
     return () => clearTimeout(timer);
-  }, [playing, done, speed, shown, now.runs]);
+  }, [playing, done, speed, shown, now]);
 
   const board = useMemo(() => boardAt(events, shown, { away: result.away.name, home: result.home.name }), [events, shown, result]);
   const toNextHalf = () => { const next = events.findIndex((e, i) => i >= shown && (e.kind === 'inning' || e.kind === 'final')); setShown(next === -1 ? events.length : next + 1); };
@@ -47,6 +52,19 @@ function Playback({ live }: { live: Live }) {
     else if (now.runs) nudge(0.6);
     else if (now.kind === 'play') nudge(0.12);
   }, [now]);
+
+  // Only the play that just happened makes a sound. Skipping ahead doesn't replay everything in between.
+  const heard = useRef(0);
+  const homeWon = result.winner === 'home';
+  useEffect(() => {
+    if (heard.current === shown) return;
+    const next = shown === heard.current + 1;
+    heard.current = shown;
+    if (next || now.kind === 'final') sound.play(cuesFor(now, { quick: playing && speed === 2, homeWon }));
+  }, [shown, now, playing, speed, homeWon]);
+  const level = done ? 0 : tension(now) * (playing ? 1 : 0.6);
+  useEffect(() => { sound.murmur(level, done ? 9 : 1.2); }, [level, done]);
+  useEffect(() => () => sound.murmur(0, 1), []);
 
   return (
     <div className="space-y-6">
@@ -59,6 +77,7 @@ function Playback({ live }: { live: Live }) {
             <button className="btn btn-main min-w-28" onClick={() => setPlaying(!playing)}>{playing ? <><Pause className="size-5" aria-hidden />Pause</> : <><Play className="size-5" aria-hidden />Play</>}</button>
             <button className="btn btn-line" onClick={toNextHalf}><SkipForward className="size-5" aria-hidden />Next half</button>
             <button className="btn btn-line" onClick={() => setShown(events.length)}><FastForward className="size-5" aria-hidden />Final</button>
+            <SoundButton />
             <div role="group" aria-label="Speed" className="chips sm:ml-auto">
               {SPEEDS.map((s, i) => <button key={s.label} className="chip" aria-pressed={i === speed} onClick={() => setSpeed(i)}>{s.label}</button>)}
               {!playing && <button className="chip" onClick={() => setShown(shown + 1)}>Next play</button>}
@@ -69,7 +88,7 @@ function Playback({ live }: { live: Live }) {
       {done && <Final live={live} />}
       <Scoreboard {...board} batting={done ? null : now.top ? 'away' : 'home'} />
       {done && <BoxScore result={result} />}
-      <Feed events={events.slice(0, shown)} />
+      <Story result={result} shown={shown} done={done} />
     </div>
   );
 }
@@ -78,7 +97,7 @@ function ScoreHeader({ event, away, home, done, place }: { event: PlayEvent; awa
   const side = (name: string, runs: number, right: boolean) => (
     <div className={`flex min-w-0 items-center gap-3 sm:gap-5 ${right ? 'flex-row-reverse text-right' : ''}`}>
       <div className="min-w-0"><Badge name={name} size={44} /><p className="mt-1.5 truncate font-semibold">{name}</p></div>
-      <p className="num text-[clamp(3.6rem,17vw,8rem)] leading-[0.8]"><Plate value={runs} /></p>
+      <p className={`num leading-[0.8] ${event.score.away > 9 || event.score.home > 9 ? 'text-[clamp(2.4rem,11.5vw,8rem)]' : 'text-[clamp(3.6rem,17vw,8rem)]'}`}><Plate value={runs} /></p>
     </div>
   );
   const onBase = event.bases.flatMap((id, i) => (id === null ? [] : [`${['First', 'Second', 'Third'][i]}: ${getPlayer(id).name}`])).join('. ') || 'Bases empty';
@@ -126,10 +145,76 @@ function Situation({ events, shown }: { events: PlayEvent[]; shown: number }) {
   );
 }
 
+function SoundButton() {
+  const { sound: on, setSound } = useGame();
+  return <button className="btn btn-line size-11 px-0" aria-pressed={on} aria-label="Sound" title={on ? 'Turn sound off' : 'Turn sound on'} onClick={() => setSound(!on)}>{on ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5 text-dim" aria-hidden />}</button>;
+}
+
+/** The play-by-play, with the scoring plays beside it. Phones switch between the two. */
+function Story({ result, shown, done }: { result: GameResult; shown: number; done: boolean }) {
+  const { events } = result;
+  const [view, setView] = useState<'plays' | 'scoring'>(done ? 'scoring' : 'plays');
+  const all = useMemo(() => scoringPlays(events), [events]);
+  const scoring = useMemo(() => all.filter((p) => p.index < shown), [all, shown]);
+  return (
+    <div>
+      <div className="mb-3 lg:hidden">
+        <Tabs label="Game story" value={view} onChange={setView} tabs={[{ id: 'plays', label: 'Play by play' }, { id: 'scoring', label: `Scoring plays${scoring.length ? ` (${scoring.length})` : ''}` }]} />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className={`min-w-0 ${view === 'plays' ? '' : 'hidden lg:block'}`}><Feed events={events.slice(0, shown)} /></div>
+        <div className={`min-w-0 ${view === 'scoring' ? '' : 'hidden lg:block'}`}><ScoringPlays plays={scoring} away={result.away.name} home={result.home.name} /></div>
+      </div>
+    </div>
+  );
+}
+
+const percent = (swing: number) => (swing < 0.005 ? '<1%' : `+${Math.round(swing * 100)}%`);
+
+function ScoringPlays({ plays, away, home }: { plays: ScoringPlay[]; away: string; home: string }) {
+  const [sort, setSort] = useState<'impact' | 'time'>('impact');
+  const list = sort === 'impact' ? byImpact(plays) : plays;
+  const most = Math.max(0.01, ...plays.map((p) => p.swing));
+  return (
+    <section aria-label="Scoring plays">
+      <div className="mb-2 flex min-h-12 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl max-lg:sr-only">Scoring plays</h2>
+        {plays.length > 1 && (
+          <div role="group" aria-label="Sort scoring plays" className="chips">
+            <button className="chip" aria-pressed={sort === 'impact'} onClick={() => setSort('impact')}>Biggest first</button>
+            <button className="chip" aria-pressed={sort === 'time'} onClick={() => setSort('time')}>In order</button>
+          </div>
+        )}
+      </div>
+      {plays.length === 0 ? <p className="glass rounded-2xl px-4 py-5 text-dim">Nobody has scored yet.</p> : (
+        <>
+          <ol className="glass max-h-[28rem] divide-y divide-rail overflow-y-auto rounded-2xl" tabIndex={0}>
+            {list.map(({ event, index, side, swing }) => {
+              const team = side === 'away' ? away : home;
+              return (
+                <li key={index} className="flex gap-3 px-4 py-3">
+                  <Badge name={team} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-snug font-semibold">{event.text}</p>
+                    <p className="mt-0.5 text-sm text-dim">{event.top ? 'Top' : 'Bottom'} {ordinal(event.inning)}, {away} {event.score.away}, {home} {event.score.home}</p>
+                    <span aria-hidden className="mt-2 block h-1.5 rounded-full bg-chalk/10"><span className="block h-full rounded-full bg-gold" style={{ width: `${(swing / most) * 100}%` }} /></span>
+                  </div>
+                  <p className="num shrink-0 text-2xl leading-tight text-gold" aria-label={`${percent(swing)} for the ${team}`}>{percent(swing)}</p>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-2 text-sm text-dim">The percentage is how much the play raised that team’s chance of winning, if both teams were average.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Feed({ events }: { events: PlayEvent[] }) {
   return (
     <section aria-label="Play by play">
-      <h2 className="mb-2 text-2xl">Play by play</h2>
+      <div className="mb-2 flex min-h-12 items-center max-lg:sr-only"><h2 className="text-2xl">Play by play</h2></div>
       <ol reversed className="max-h-[28rem] overflow-y-auto rounded-2xl glass text-base" tabIndex={0}>
         {events.map((e, i) => (
           <li key={i} className={e.kind === 'inning' ? 'sticky top-0 bg-panel px-4 py-2 font-bold' : `flex gap-3 border-t border-rail px-4 py-2.5 ${e.kind === 'pitching' ? 'text-dim' : ''} ${e.runs || e.kind === 'final' ? 'font-semibold text-gold' : ''}`}>

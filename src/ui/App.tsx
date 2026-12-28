@@ -5,17 +5,23 @@ import { Home } from './Home';
 import { LabScreen } from './LabScreen';
 import { LiveGame } from './LiveGame';
 import logo from './logo.webp';
-import { go, useScreen, type Screen } from './route';
+import { go, useScreen, useStep, type Screen } from './route';
 import { SeasonScreen } from './SeasonScreen';
 import { SeriesScreen } from './SeriesView';
 import { Setup } from './Setup';
+import { sound } from './sound/player';
+import { useGame } from '../store/game';
 
 const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup, game: LiveGame, series: SeriesScreen, season: SeasonScreen, derby: DerbyScreen, lab: LabScreen };
 
 export function App() {
   const screen = useScreen();
+  const step = useStep();
+  const soundOn = useGame((s) => s.sound);
   const View = SCREEN[screen];
-  useEffect(() => { scrollTo(0, 0); }, [screen]);
+  useEffect(() => { scrollTo(0, 0); }, [screen, step]);
+  useEffect(() => sound.listen(), []);
+  useEffect(() => { sound.setOn(soundOn); }, [soundOn]);
   return (
     <>
       <Backdrop screen={screen} />

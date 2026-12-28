@@ -33,6 +33,8 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
   - `accuracy.ts` replays real seasons and careers to check the engine.
   - `series.ts`, `season.ts`, `derby.ts`, `odds.ts` and `projection.ts` build on those.
   - `data/players.ts` and `data/history.ts` are generated from the historical record. `data/stadiums.ts` and `data/teams.ts` are yours to edit.
+  - `winChance.ts` works out how much each scoring play mattered. Its table, `data/runs.ts`, comes from `npx vite-node scripts/win_table.ts`.
+- `src/ui/sound/` is the crowd and field noise. `cues.ts` decides what each play sounds like, and `scripts/make_sounds.py` made every sound from scratch, so there's nothing to license.
 - `src/store/` is saved state and what each button does.
 - `src/ui/` is the screens. `ball.ts` is the three.js scene behind them. Remove `<Backdrop>` from `App.tsx` and everything else still works.
 - `tests/` covers the rules of baseball, the bookkeeping and historical accuracy.

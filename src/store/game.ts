@@ -22,6 +22,8 @@ interface State {
   /** The championship at the end of a season. Its two teams come from `season.teams`. */
   playoffs: { series: Series; clubs: [number, number] } | null;
   live: Live | null;
+  sound: boolean;
+  setSound: (on: boolean) => void;
   setMode: (mode: Mode) => void;
   setTeam: (index: 0 | 1, team: Team) => void;
   swapTeams: () => void;
@@ -67,6 +69,8 @@ export const useGame = create<State>()(
       season: null,
       playoffs: null,
       live: null,
+      sound: true,
+      setSound: (sound) => set({ sound }),
 
       setMode: (mode) => set({ mode }),
       setTeam: (index, team) => set(({ teams }) => ({ teams: index === 0 ? [team, teams[1]] : [teams[0], team] })),
@@ -138,7 +142,7 @@ export const useGame = create<State>()(
       // Stats gained steals and hit batters in version 2, so older seasons can't continue. Your teams carry over.
       migrate: (saved, version) => (version < 2 ? { mode: (saved as State).mode, teams: (saved as State).teams } : saved) as State,
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ mode, teams, series, season, playoffs }) => ({ mode, teams, series, season, playoffs }),
+      partialize: ({ mode, teams, series, season, playoffs, sound }) => ({ mode, teams, series, season, playoffs, sound }),
       merge: (saved, current) => {
         const data = (saved ?? {}) as Partial<State>;
         const everyTeam = [...(data.teams ?? []), ...(data.series?.teams ?? []), ...(data.season?.teams ?? []), ...(data.playoffs?.series.teams ?? [])];
