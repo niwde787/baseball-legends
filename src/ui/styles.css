@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+
+  /* Navy, stitch red and gold from the logo, under the lights. */
+  --color-board: #080f20;
+  --color-panel: #131f3a;
+  --color-rail: rgb(170 195 255 / 0.14);
+  --color-plate: #0d172d;
+  --color-chalk: #f6f8fd;
+  --color-dim: #a3b4d4;
+  --color-gold: #ffcf5a;
+  --color-navy: #0a1326;
+  --color-stitch: #e02a37;
+}
+
+@layer base {
+  html { background: var(--color-board); color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body { @apply min-h-dvh font-sans text-chalk antialiased; font-size: 1rem; line-height: 1.5; font-stretch: 96%; background: radial-gradient(120% 90% at 85% -10%, #1b2d5c 0%, transparent 60%) no-repeat; }
+  h1, h2, h3 { font-stretch: 116%; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; text-wrap: balance; }
+  button, select, summary, [role='tab'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(4 8 18 / 0.7); backdrop-filter: blur(6px); }
+  table { font-variant-numeric: tabular-nums; }
+}
+
+@utility num { font-stretch: 90%; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums lining-nums; }
+@utility glass { background: rgb(16 26 51 / 0.9); box-shadow: inset 0 0 0 1px var(--color-rail); }
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4.5 py-2 font-semibold transition-colors; }
+  .btn:disabled { opacity: 0.4; }
+  .btn-main { @apply bg-stitch text-white; }
+  .btn-main:hover:not(:disabled) { background: #f23c49; }
+  .btn-line { background: rgb(170 195 255 / 0.1); }
+  .btn-line:hover:not(:disabled) { background: rgb(170 195 255 / 0.2); }
+  .chip { @apply inline-flex min-h-10 items-center rounded-lg px-3.5 font-semibold text-dim transition-colors; }
+  .chip:hover { color: var(--color-chalk); background: rgb(170 195 255 / 0.1); }
+  .chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--color-chalk); color: var(--color-navy); }
+  .chips { @apply flex flex-wrap gap-1 rounded-xl bg-plate/80 p-1; }
+  .field { @apply min-h-11 w-full rounded-lg bg-plate px-3 text-chalk; box-shadow: inset 0 0 0 1px rgb(170 195 255 / 0.22); }
+  .field::placeholder { color: rgb(163 180 212 / 0.85); }
+}
+
+/* Score digits. One rolls up into place when it changes. */
+.plate { @apply num grid place-items-center text-chalk; }
+.plate-flip { animation: roll 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes roll { from { transform: translateY(45%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Each new play arrives as a headline. */
+.arrive { animation: arrive 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes arrive { from { opacity: 0; transform: translateY(0.5em); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

@@ -1,0 +1,63 @@
+# Baseball Legends
+
+A text-based baseball simulator. Build a team from 281 players across baseball history and play it out: a single game, a best-of-seven, a 90-game season or a home run derby. Results are built on the real statistical record, 1871 to 2025.
+
+## Run it
+
+Needs [Node.js](https://nodejs.org) 22 or newer.
+
+```
+npm install
+npm run dev
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Builds the site into `dist/` |
+| `npm run build:single` | Packs the whole game into one HTML file in `dist-single/` |
+| `npm test` | Runs the tests |
+| `npm run accuracy` | Replays real seasons and careers and compares them with history |
+| `npm run fetch-art` | Copies your player, team and park pictures into the project |
+
+There are no API keys, no server and no paid services. Teams and seasons are saved in the browser.
+
+## Pictures
+
+By default the game loads pictures from the `players`, `teams` and `stadiums` branches of `niwde787/baseball-legends`. If they can't be reached, it draws its own instead. `src/ui/pictures.ts` lists which players have a portrait: when you upload another one, add its number there. To stop depending on that repo, run `npm run fetch-art` once while it's reachable, then put `VITE_ART_BASE=./art` in a file named `.env.local`.
+
+## How it's laid out
+
+- `src/engine/` is the simulation. It knows nothing about the screen, so it can be tested and reused on its own.
+  - `matchup.ts` turns a batter, a pitcher and a park into probabilities.
+  - `game.ts` plays one game: baserunning, steals, errors, pitching changes, decisions.
+  - `accuracy.ts` replays real seasons and careers to check the engine.
+  - `series.ts`, `season.ts`, `derby.ts`, `odds.ts` and `projection.ts` build on those.
+  - `data/players.ts` and `data/history.ts` are generated from the historical record. `data/stadiums.ts` and `data/teams.ts` are yours to edit.
+  - `winChance.ts` works out how much each scoring play mattered. Its table, `data/runs.ts`, comes from `npx vite-node scripts/win_table.ts`.
+- `src/ui/sound/` is the crowd and field noise. `cues.ts` decides what each play sounds like, and `scripts/make_sounds.py` made every sound from scratch, so there's nothing to license.
+- `src/store/` is saved state and what each button does.
+- `src/ui/` is the screens. `ball.ts` is the three.js scene behind them. Remove `<Backdrop>` from `App.tsx` and everything else still works.
+- `tests/` covers the rules of baseball, the bookkeeping and historical accuracy.
+
+## How the history works
+
+Each player is measured against the average player in the exact leagues and years he played, weighted by playing time. When two players meet, each brings the edge he really had. If they're from different times, the edge is converted by how widely talent was spread in each: standing far above the league was more common in 1920 than it is now.
+
+Known limits: Negro League statistics are the recorded games only, and batter strikeouts there mostly weren't kept, so those hitters are given a league-average strikeout rate. Fielding and speed ratings are the game's own, not from the record. Steals come from real totals. Handedness, weather and injuries aren't modeled.
+
+Every game has a seed. The same teams with the same seed always play the same game.
+
+## Updating the numbers
+
+`scripts/build_history.py` regenerates the data when a new season is added to the Lahman database:
+
+```
+git clone https://github.com/cdalzell/Lahman
+pip install pyreadr pandas numpy
+python scripts/build_history.py Lahman/data src/engine/data scripts/history
+npm run accuracy && npm test
+```
+
+## Credits
+
+Player and league statistics: [Lahman Baseball Database](https://sabr.org/lahman-database/), 1871 to 2025, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Totals and league averages were computed from it for this game. Anything you publish that includes `data/players.ts` or `data/history.ts` needs to keep this credit and share that data under the same license.
