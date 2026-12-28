@@ -175,3 +175,15 @@ describe('realism', () => {
     }
   });
 });
+
+describe('projections', () => {
+  it('leave a hitter close to his real numbers in his own era', () => {
+    for (const p of players.filter((x) => x.batting)) {
+      const b = p.batting!;
+      const own = projectAcrossEras(p).find((l) => l.era === p.era)!;
+      const real = (b.hr / (b.ab + b.bb)) * 650;
+      expect(Math.abs(own.hr - real)).toBeLessThan(4);
+      expect(Math.abs(own.avg - b.avg)).toBeLessThan(0.03);
+    }
+  });
+});

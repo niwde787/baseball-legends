@@ -2,16 +2,16 @@ import type { EraId, Player, Stadium } from './types';
 
 /**
  * League environment for each era, per plate appearance.
- * `spread` scales how far a player's edge over his own league carries into a matchup.
- * Talent was less evenly spread in older leagues, so the same edge is worth a little less.
+ * `spread` is how much of a player's edge over his own league would survive against modern competition.
+ * Talent was less even in older leagues, so stars stood further above the pack.
  */
 export interface EraBaseline { label: string; bb: number; so: number; hr: number; babip: number; triples: number; spread: number }
 
 export const ERAS: Record<EraId, EraBaseline> = {
-  dead: { label: 'Dead-ball era', bb: 0.08, so: 0.1, hr: 0.008, babip: 0.285, triples: 1.9, spread: 0.54 },
-  '30s': { label: '1920s to 1940s', bb: 0.09, so: 0.08, hr: 0.015, babip: 0.29, triples: 1.5, spread: 0.62 },
+  dead: { label: 'Dead-ball era', bb: 0.08, so: 0.1, hr: 0.008, babip: 0.285, triples: 1.9, spread: 0.64 },
+  '30s': { label: '1920s to 1940s', bb: 0.09, so: 0.08, hr: 0.015, babip: 0.29, triples: 1.5, spread: 0.67 },
   '50s': { label: '1950s and 1960s', bb: 0.09, so: 0.11, hr: 0.025, babip: 0.28, triples: 1.2, spread: 0.84 },
-  '70s': { label: '1970s', bb: 0.08, so: 0.13, hr: 0.02, babip: 0.28, triples: 1.1, spread: 0.95 },
+  '70s': { label: '1970s', bb: 0.08, so: 0.13, hr: 0.02, babip: 0.28, triples: 1.1, spread: 0.92 },
   '80s': { label: '1980s', bb: 0.08, so: 0.14, hr: 0.02, babip: 0.29, triples: 1.05, spread: 0.92 },
   '90s': { label: '1990s', bb: 0.09, so: 0.16, hr: 0.03, babip: 0.295, triples: 1, spread: 0.96 },
   modern: { label: 'Modern', bb: 0.085, so: 0.23, hr: 0.035, babip: 0.3, triples: 0.9, spread: 1 },
@@ -114,20 +114,22 @@ function ratesFor(batter: Player, eraA: EraId, eraB: EraId, against: Edge, conte
   const bat = batterEdge(batter);
   const tired = FATIGUE[context.fatigue ?? 0];
   const park = context.stadium?.factors ?? { hr: 1, triple: 1, double: 1, single: 1 };
+  // Moving up to tougher competition shrinks an edge. Staying in his own era leaves it exactly as it was.
+  const level = 2 / (a.spread + b.spread);
   const mid = (key: 'bb' | 'so' | 'hr' | 'babip') => (logit(a[key]) + logit(b[key])) / 2;
 
-  const bb = clamp(sigmoid(mid('bb') + bat.bb + against.bb + tired.bb), 0.01, 0.3);
-  const so = clamp(sigmoid(mid('so') + bat.so + against.so + tired.so), 0.01, 0.55);
-  const hr = clamp(sigmoid(mid('hr') + bat.hr + against.hr - TALENT_OFFSET) * tired.hr * park.hr, 0.001, 0.14);
+  const bb = clamp(sigmoid(mid('bb') + level * (bat.bb + against.bb) + tired.bb), 0.01, 0.3);
+  const so = clamp(sigmoid(mid('so') + level * (bat.so + against.so) + tired.so), 0.01, 0.55);
+  const hr = clamp(sigmoid(mid('hr') + level * (bat.hr + against.hr) - TALENT_OFFSET) * tired.hr * park.hr, 0.001, 0.14);
 
   const speed = batter.speed ?? 5;
-  const power = clamp(bat.hr, -1.2, 1.4);
+  const power = clamp(level * bat.hr, -1.2, 1.4);
   const rawTriple = 0.0042 * speed * ((a.triples + b.triples) / 2) * park.triple;
   const rawDouble = (0.215 + 0.035 * power) * park.double;
   const rawSingle = Math.max(0.3, 1 - 0.0042 * speed - 0.215 - 0.035 * power) * park.single;
   const parkHits = rawSingle + rawDouble + rawTriple;
   const glove = ((context.defense ?? AVERAGE_DEFENSE) - AVERAGE_DEFENSE) * 0.035;
-  const hit = clamp(sigmoid(mid('babip') + bat.hit + against.hit + tired.hit - glove - TALENT_OFFSET) * (0.5 + 0.5 * parkHits), 0.15, 0.45);
+  const hit = clamp(sigmoid(mid('babip') + level * (bat.hit + against.hit) + tired.hit - glove - TALENT_OFFSET) * (0.5 + 0.5 * parkHits), 0.15, 0.45);
 
   return { bb, so, hr, hit, double: rawDouble / parkHits, triple: rawTriple / parkHits };
 }
