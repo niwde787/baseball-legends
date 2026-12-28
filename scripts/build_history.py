@@ -91,6 +91,7 @@ inducted = set(hof[(hof.inducted.astype(str) == 'Y')].playerID)
 tname = {(r.yearID, r.teamID): r.name for r in teams.itertuples()}
 def era(y): return 'dead' if y < 1920 else '30s' if y < 1946 else '50s' if y < 1970 else '70s' if y < 1980 else '80s' if y < 1990 else '90s' if y < 2006 else 'modern'
 R = lambda v, n=5: [round(float(x), n) for x in v]
+LATE = {'beltrca01': 'Hall of Famer', 'jonesan01': 'Hall of Famer', 'colege01': 'Active'}
 players, context = [], {}
 for m in sorted(matched, key=lambda m: list(info).index(m['id'])):
     i = info[m['id']]; q = bat[bat.playerID == m['pid']]; p = pit[pit.playerID == m['pid']]
@@ -99,7 +100,8 @@ for m in sorted(matched, key=lambda m: list(info).index(m['id'])):
     years = [int(seasons.yearID.min()), int(seasons.yearID.max())]
     main = seasons.groupby('teamID').G.sum().idxmax(); my = seasons[seasons.teamID == main]
     club = collections.Counter(tname.get((y, main), main) for y in my.yearID).most_common(1)[0][0]
-    status = 'Active' if years[1] == 2025 else 'Hall of Famer' if m['pid'] in inducted else 'Legend'
+    # Checked by hand: inducted in July 2026, after this edition of the database, and one pitcher who missed 2025 injured.
+    status = LATE.get(m['pid']) or ('Active' if years[1] == 2025 else 'Hall of Famer' if m['pid'] in inducted else 'Legend')
     o = dict(id=m['id'], name=i['name'], positions=i['positions'], status=status, era=era(np.average(seasons.yearID, weights=w)), years=years, team=club)
     c = {}
     def gather(rows, weight, tab, sds):
