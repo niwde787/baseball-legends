@@ -2,6 +2,10 @@
 
 A text-based baseball simulator. Build a team from 281 players across baseball history and play it out: a single game, a best-of-seven, a 90-game season or a home run derby. Results are built on the real statistical record, 1871 to 2025.
 
+Play it at https://niwde787.github.io/baseball-legends/. Every change to `main` is tested and published there automatically.
+
+The original version is in `legacy/`.
+
 ## Run it
 
 Needs [Node.js](https://nodejs.org) 22 or newer.
