@@ -1,5 +1,5 @@
 import { FastForward, Pause, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { ordinal } from '../engine/game';
 import { seriesWinner } from '../engine/series';
@@ -147,7 +147,20 @@ function Situation({ events, shown }: { events: PlayEvent[]; shown: number }) {
 
 function SoundButton() {
   const { sound: on, setSound } = useGame();
-  return <button className="btn btn-line size-11 px-0" aria-pressed={on} aria-label="Sound" title={on ? 'Turn sound off' : 'Turn sound on'} onClick={() => setSound(!on)}>{on ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5 text-dim" aria-hidden />}</button>;
+  const status = useSyncExternalStore(sound.subscribe, sound.status);
+  const press = () => {
+    // If it should be on but isn't running, a tap means "start it", not "turn it off".
+    if (on && status === 'on') { setSound(false); return; }
+    sound.greet();
+    setSound(true);
+  };
+  const label = !on ? 'Sound off' : status === 'on' ? 'Sound on' : status === 'failed' ? 'Sound failed' : 'Tap for sound';
+  return (
+    <>
+      <button className={`btn btn-line px-3.5 ${on && status === 'on' ? '' : 'text-gold'}`} onClick={press}>{on && status === 'on' ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5" aria-hidden />}{label}</button>
+      {on && status === 'failed' && <p className="order-last w-full text-sm text-dim">Your browser refused to play sound ({sound.failure()}).</p>}
+    </>
+  );
 }
 
 /** The play-by-play, with the scoring plays beside it. Phones switch between the two. */
