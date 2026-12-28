@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Backdrop } from './Backdrop';
 import { DerbyScreen } from './DerbyScreen';
 import { Home } from './Home';
 import { LabScreen } from './LabScreen';
@@ -17,14 +18,18 @@ export function App() {
   useEffect(() => { scrollTo(0, 0); }, [screen]);
   return (
     <>
-      {screen !== 'home' && (
-        <header className="border-b border-rail">
-          <div className="mx-auto flex max-w-6xl items-center px-4 py-1.5">
-            <button className="btn gap-2.5 px-0" onClick={() => go('home')}><img src={logo} alt="" className="h-11 w-auto" /><span className="num text-xl">All games</span></button>
-          </div>
+      <Backdrop screen={screen} />
+      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
+        <header className="py-3">
+          <button className="flex min-h-11 items-center gap-3 rounded-lg" onClick={() => go('home')}><img src={logo} alt="" className="h-10 w-auto" /><span className={screen === 'home' ? 'sr-only' : 'num text-lg'}>Baseball Legends</span></button>
         </header>
-      )}
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:py-8"><View /></main>
+        <main className="flex-1 pt-2 pb-10 sm:pt-6"><View /></main>
+        {screen !== 'setup' && (
+          <footer className="border-t border-rail py-5 text-sm text-dim">
+            Player and league statistics from the <a className="underline underline-offset-4" href="https://sabr.org/lahman-database/">Lahman Baseball Database</a>, 1871 to 2025, used under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.
+          </footer>
+        )}
+      </div>
     </>
   );
 }

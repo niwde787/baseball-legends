@@ -1,55 +1,56 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Barlow Semi Condensed', system-ui, sans-serif;
-  --font-slab: 'Rokkitt Variable', Rockwell, Georgia, serif;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
 
-  /* A painted, hand-operated scoreboard, with the navy, gold and stitching from the logo. */
-  --color-board: #17352b;
-  --color-panel: #1f4538;
-  --color-rail: #34695681;
-  --color-plate: #0e231c;
-  --color-chalk: #f6f1e2;
-  --color-dim: #b9cbbf;
-  --color-gold: #ecc468;
-  --color-navy: #14273c;
-  --color-stitch: #e2574c;
-  --color-stock: #fbf5e6;
-  --color-ink: #1b2a33;
-  --color-ink-dim: #56646a;
+  /* Navy, stitch red and gold from the logo, under the lights. */
+  --color-board: #080f20;
+  --color-panel: #131f3a;
+  --color-rail: rgb(170 195 255 / 0.14);
+  --color-plate: #0d172d;
+  --color-chalk: #f6f8fd;
+  --color-dim: #a3b4d4;
+  --color-gold: #ffcf5a;
+  --color-navy: #0a1326;
+  --color-stitch: #e02a37;
 }
 
 @layer base {
   html { background: var(--color-board); color-scheme: dark; -webkit-text-size-adjust: 100%; }
-  body { @apply min-h-dvh font-sans text-chalk antialiased; font-size: 1.0625rem; line-height: 1.45; }
-  h1, h2, h3 { @apply font-slab font-bold; line-height: 1.08; text-wrap: balance; }
+  body { @apply min-h-dvh font-sans text-chalk antialiased; font-size: 1rem; line-height: 1.5; font-stretch: 96%; background: radial-gradient(120% 90% at 85% -10%, #1b2d5c 0%, transparent 60%) no-repeat; }
+  h1, h2, h3 { font-stretch: 116%; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; text-wrap: balance; }
   button, select, summary, [role='tab'] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
   dialog { margin: auto; }
-  dialog::backdrop { background: rgb(8 20 16 / 0.72); }
+  dialog::backdrop { background: rgb(4 8 18 / 0.7); backdrop-filter: blur(6px); }
   table { font-variant-numeric: tabular-nums; }
 }
 
-@utility num { font-family: var(--font-slab); font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+@utility num { font-stretch: 90%; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums lining-nums; }
+@utility glass { background: rgb(16 26 51 / 0.9); box-shadow: inset 0 0 0 1px var(--color-rail); }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 py-2 font-semibold transition-colors; }
-  .btn:disabled { opacity: 0.45; }
-  .btn-gold { @apply bg-gold text-navy; }
-  .btn-gold:hover:not(:disabled) { background: #f5d588; }
-  .btn-line { box-shadow: inset 0 0 0 1.5px rgb(246 241 226 / 0.35); }
-  .btn-line:hover:not(:disabled) { background: rgb(246 241 226 / 0.09); }
-  .chip { @apply inline-flex min-h-10 items-center rounded-full px-3.5 text-base font-semibold; box-shadow: inset 0 0 0 1.5px rgb(246 241 226 / 0.3); }
-  .chip:hover { background: rgb(246 241 226 / 0.09); }
-  .chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--color-chalk); color: var(--color-navy); box-shadow: none; }
-  .field { @apply min-h-11 w-full rounded-sm bg-plate px-3 text-chalk; box-shadow: inset 0 0 0 1.5px rgb(246 241 226 / 0.28); }
-  .field::placeholder { color: rgb(185 203 191 / 0.8); }
-  .stock { @apply bg-stock text-ink; color-scheme: light; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4.5 py-2 font-semibold transition-colors; }
+  .btn:disabled { opacity: 0.4; }
+  .btn-main { @apply bg-stitch text-white; }
+  .btn-main:hover:not(:disabled) { background: #f23c49; }
+  .btn-line { background: rgb(170 195 255 / 0.1); }
+  .btn-line:hover:not(:disabled) { background: rgb(170 195 255 / 0.2); }
+  .chip { @apply inline-flex min-h-10 items-center rounded-lg px-3.5 font-semibold text-dim transition-colors; }
+  .chip:hover { color: var(--color-chalk); background: rgb(170 195 255 / 0.1); }
+  .chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--color-chalk); color: var(--color-navy); }
+  .chips { @apply flex flex-wrap gap-1 rounded-xl bg-plate/80 p-1; }
+  .field { @apply min-h-11 w-full rounded-lg bg-plate px-3 text-chalk; box-shadow: inset 0 0 0 1px rgb(170 195 255 / 0.22); }
+  .field::placeholder { color: rgb(163 180 212 / 0.85); }
 }
 
-/* The number plates that hang on the board. A plate flips over when its number changes. */
-.plate { @apply num grid place-items-center rounded-[3px] bg-plate text-chalk; box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.08), inset 0 2px 0 rgb(0 0 0 / 0.35); }
-.plate-flip { animation: flip 0.32s ease-out; transform-origin: 50% 0; }
-@keyframes flip { from { transform: perspective(200px) rotateX(-85deg); } to { transform: none; } }
+/* Score digits. One rolls up into place when it changes. */
+.plate { @apply num grid place-items-center text-chalk; }
+.plate-flip { animation: roll 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes roll { from { transform: translateY(45%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Each new play arrives as a headline. */
+.arrive { animation: arrive 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes arrive { from { opacity: 0; transform: translateY(0.5em); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

@@ -1,5 +1,7 @@
 import { getPlayer, players } from './data/players';
+import { eraEnvironments } from './data/history';
 import { getStadium } from './data/stadiums';
+import { leagueRates } from './matchup';
 import { shuffle, type Rng } from './rng';
 import type { Player, Stadium } from './types';
 
@@ -38,7 +40,8 @@ export const seedPlayer = (derby: Derby, seed: number): Player => getPlayer(derb
 export const nextMatch = (derby: Derby): number => derby.matches.findIndex((m) => m.seeds && !m.result);
 export const champion = (derby: Derby): number | null => derby.matches[6]!.result?.winner ?? null;
 
-const homersPerAtBat = (p: Player) => p.batting!.hr / p.batting!.ab;
+/** Power in today's terms, so a dead-ball slugger isn't stuck with a dead ball. */
+const homersPerAtBat = (p: Player) => leagueRates(eraEnvironments.modern, { batter: p }).hr * 1.12;
 
 function swing(player: Player, stadium: Stadium, rng: Rng): Swing {
   const rate = homersPerAtBat(player);

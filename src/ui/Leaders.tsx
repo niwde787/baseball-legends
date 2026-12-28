@@ -7,7 +7,7 @@ export function Leaders({ entries, games, teamName, mine }: { entries: Entry[]; 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {[...batting, ...pitching].map((board) => (
-        <section key={board.title} aria-label={board.title} className="rounded-sm bg-plate/60 p-3">
+        <section key={board.title} aria-label={board.title} className="rounded-xl bg-plate/70 p-3">
           <h3 className="mb-1 text-xl">{board.title}</h3>
           {board.rows.length === 0 && <p className="text-dim">Nobody qualifies yet.</p>}
           <ol>

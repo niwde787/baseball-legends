@@ -5,17 +5,17 @@ import { Badge } from './art';
 
 export function Table({ head, rows, caption, highlight }: { head: string[]; rows: (string | number)[][]; caption: string; highlight?: (row: number) => boolean }) {
   return (
-    <div className="overflow-x-auto rounded-sm bg-plate/60" tabIndex={0} role="group" aria-label={caption}>
+    <div className="overflow-x-auto rounded-xl bg-plate/70" tabIndex={0} role="group" aria-label={caption}>
       <table className="w-full text-right">
         <caption className="sr-only">{caption}</caption>
         <thead className="text-dim">
-          <tr>{head.map((h, i) => <th key={h} scope="col" className={`px-2 py-2 font-semibold ${i === 0 ? 'sticky left-0 bg-[#142f26] pl-3 text-left' : ''}`}>{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={h} scope="col" className={`px-2 py-2 font-semibold ${i === 0 ? 'sticky left-0 bg-[#0f1b34] pl-3 text-left' : ''}`}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, r) => (
             <tr key={`${row[0]}-${r}`} className={`border-t border-rail ${highlight?.(r) ? 'text-gold' : ''}`}>
               {row.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="sticky left-0 max-w-32 truncate min-[360px]:max-w-40 bg-[#142f26] py-2 pr-2 pl-3 text-left font-semibold sm:max-w-none">{cell}</th>
+                ? <th key={i} scope="row" className="sticky left-0 max-w-32 truncate min-[360px]:max-w-40 bg-[#0f1b34] py-2 pr-2 pl-3 text-left font-semibold sm:max-w-none">{cell}</th>
                 : <td key={i} className="px-2 py-2">{cell}</td>)}
             </tr>
           ))}
@@ -36,9 +36,9 @@ function TeamBox({ team, result }: { team: TeamResult; result: GameResult }) {
     if (!own && id === result.losingPitcher) return ' (L)';
     return own && id === result.savePitcher ? ' (S)' : '';
   };
-  const extra = (['d', 't', 'hr', 'dp'] as const).flatMap((key) => {
+  const extra = (['d', 't', 'hr', 'sb', 'cs', 'hbp', 'dp'] as const).flatMap((key) => {
     const who = team.order.filter((id) => team.stats[id]![key] > 0).map((id) => `${getPlayer(id).name}${team.stats[id]![key] > 1 ? ` ${team.stats[id]![key]}` : ''}`);
-    return who.length ? [[{ d: 'Doubles', t: 'Triples', hr: 'Home runs', dp: 'Hit into double plays' }[key], who.join(', ')]] : [];
+    return who.length ? [[{ d: 'Doubles', t: 'Triples', hr: 'Home runs', sb: 'Stolen bases', cs: 'Caught stealing', hbp: 'Hit by pitch', dp: 'Hit into double plays' }[key], who.join(', ')]] : [];
   });
   return (
     <section aria-label={`${team.name} box score`}>

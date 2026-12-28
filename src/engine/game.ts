@@ -1,7 +1,7 @@
-import { describePlay } from './commentary';
+import { describePlay, describeSteal } from './commentary';
 import { getPlayer } from './data/players';
 import { getStadium } from './data/stadiums';
-import { AVERAGE_DEFENSE, matchupRates } from './matchup';
+import { AVERAGE_DEFENSE, leagueRates, matchupRates, starterLimit, stealing, type Environment, type MatchupRates } from './matchup';
 import { throwPitches } from './pitches';
 import { createRng, type Rng } from './rng';
 import { emptyLine } from './stats';
@@ -16,6 +16,8 @@ export interface GameOptions {
   rotation?: { away: number; home: number };
   /** Ballpark. Defaults to the home team's own. */
   stadium?: string;
+  /** Replaces one side, or both, with average players from a real league. Used to check the engine against history. */
+  league?: { environment: Environment; bats: 'real' | 'average'; arms: 'real' | 'average' };
   /** Skip the play-by-play when only the numbers matter. */
   record?: boolean;
 }
@@ -53,6 +55,8 @@ const LONG: ReliefSlot[] = ['RP1'];
 const MIDDLE: ReliefSlot[] = ['RP3', 'RP2'];
 const SETUP: ReliefSlot[] = ['RP5', 'RP4'];
 const STARTER_MINIMUM_OUTS = 15;
+/** Share of errors that put the batter on. The rest let runners take an extra base. */
+const BATTER_REACHES = 0.6;
 
 // Fielding matters more up the middle.
 const DEFENSE_WEIGHT = { C: 1.2, '1B': 0.6, '2B': 1.2, '3B': 1, SS: 1.5, LF: 0.7, CF: 1.3, RF: 0.8, DH: 0 } as const;
@@ -74,13 +78,18 @@ class Game {
   private inning = 1;
   private batting: Side = 'away';
   private outs = 0;
+  /** Outs there would have been without errors. Once this reaches three, nothing more is earned. */
+  private cleanOuts = 0;
   private bases: (Runner | null)[] = [null, null, null];
   private walkOff = false;
+  private grounder = false;
+  private readonly league: GameOptions['league'];
   private over = false;
   /** Pitchers of record, reset whenever the game is tied. */
   private decision: { side: Side; win: Mound; loss: Mound } | null = null;
 
-  constructor(away: Team, home: Team, { seed, rotation = { away: 0, home: 0 }, stadium, record = true }: GameOptions) {
+  constructor(away: Team, home: Team, { seed, rotation = { away: 0, home: 0 }, stadium, record = true, league }: GameOptions) {
+    this.league = league;
     this.seed = seed;
     this.rng = createRng(seed);
     // Commentary draws from its own stream, so turning it off never changes the result.
@@ -100,9 +109,9 @@ class Game {
       weight += DEFENSE_WEIGHT[position];
       gloves += DEFENSE_WEIGHT[position] * (rosterPlayer(team, position).defense ?? AVERAGE_DEFENSE);
     }
-    const mound: Mound = { player: starter, slot, thrown: 0, limit: starter.era === 'modern' ? 95 : 110, entry: { lead: 0, runners: 0 } };
+    const mound: Mound = { player: starter, slot, thrown: 0, limit: this.league?.arms === 'average' ? 100 : starterLimit(starter), entry: { lead: 0, runners: 0 } };
     const club: Club = {
-      team, side, order: team.order.map(getPlayer), next: 0, mound, appearances: [mound], defense: gloves / weight,
+      team, side, order: team.order.map(getPlayer), next: 0, mound, appearances: [mound], defense: this.league ? AVERAGE_DEFENSE : gloves / weight,
       bullpen: RELIEF_SLOTS.filter((s) => team.roster[s] !== undefined), line: [], runs: 0, hits: 0, errors: 0, stats: {},
     };
     for (const player of club.order) club.stats[player.id] = emptyLine();
@@ -114,7 +123,8 @@ class Game {
     this.startHalf();
     while (!this.over) {
       this.considerPitchingChange();
-      this.plateAppearance();
+      this.tryToSteal();
+      if (this.outs < 3) this.plateAppearance();
       if (!this.over && this.outs >= 3) this.endHalf();
     }
     return this.finish();
@@ -127,6 +137,7 @@ class Game {
 
   private startHalf() {
     this.outs = 0;
+    this.cleanOuts = 0;
     this.bases = [null, null, null];
     this.offense.line.push(0);
     if (this.inning > 9) {
@@ -168,10 +179,14 @@ class Game {
     const bat = club.stats[batter.id]!;
     const arm = defense.stats[pitcher.id]!;
     const fatigue = mound.thrown > mound.limit * 1.2 ? 2 : mound.thrown > mound.limit ? 1 : 0;
-    const rates = matchupRates(batter, pitcher, { stadium: this.stadium, defense: defense.defense, fatigue });
+    const setting = { defense: defense.defense, fatigue, ...(this.league ? {} : { stadium: this.stadium }) } as const;
+    const rates = this.league
+      ? leagueRates(this.league.environment, { ...(this.league.bats === 'real' ? { batter } : {}), ...(this.league.arms === 'real' ? { pitcher } : {}) }, setting)
+      : matchupRates(batter, pitcher, setting);
 
     const roll = this.rng();
     const result = roll < rates.bb ? 'walk' : roll < rates.bb + rates.so ? 'strikeout' : 'inPlay';
+    const plunked = result === 'inPlay' && roll < rates.bb + rates.so + rates.hbp;
     const pitches = throwPitches(batter, pitcher, result, this.rng, bat, arm);
     mound.thrown += pitches;
     arm.pitches += pitches;
@@ -179,10 +194,9 @@ class Game {
 
     const runsBefore = club.runs;
     let outcome: Outcome;
-    if (result === 'walk') {
-      outcome = 'walk';
-      bat.bb++;
-      arm.pWalks++;
+    if (result === 'walk' || plunked) {
+      outcome = plunked ? 'hitByPitch' : 'walk';
+      if (plunked) { bat.hbp++; arm.pHitBatters++; } else { bat.bb++; arm.pWalks++; }
       this.score(bat, arm, 0.3 * leverage);
       this.advanceOnWalk({ player: batter, charged: mound, earned: true }, bat, leverage);
     } else {
@@ -193,21 +207,35 @@ class Game {
         arm.pStrikeouts++;
         this.score(bat, arm, -0.35 * leverage);
         this.recordOuts(1);
-      } else if (roll < rates.bb + rates.so + rates.hr) {
+      } else if (roll < rates.bb + rates.so + rates.hbp + rates.hr) {
         outcome = 'homer';
         this.homer(batter, mound, bat, arm, leverage);
       } else if (this.rng() < rates.hit) {
         outcome = this.hit(batter, mound, bat, arm, rates, leverage);
       } else {
-        outcome = this.ballInPlayOut(batter, mound, bat, arm, leverage);
+        outcome = this.ballInPlayOut(batter, mound, bat, arm, rates, leverage);
       }
     }
     const runs = club.runs - runsBefore;
     club.next = (club.next + 1) % 9;
 
     if (this.record) {
-      this.emit('play', describePlay(outcome, batter.name, pitcher.name, runs, this.textRng), { outcome, batterId: batter.id, pitcherId: pitcher.id, pitches, runs });
+      this.emit('play', describePlay(outcome, batter.name, pitcher.name, runs, this.grounder, this.textRng), { outcome, batterId: batter.id, pitcherId: pitcher.id, pitches, runs });
     }
+  }
+
+  private tryToSteal() {
+    const [first, second] = this.bases;
+    if (!first || second || this.league?.bats === 'average') return;
+    const { tries, success } = stealing(first.player);
+    // Few run with a big lead or a big deficit, so they run a bit more often the rest of the time.
+    const gap = Math.abs(this.offense.runs - this.fielding.runs);
+    if (this.rng() >= (gap > 4 ? 0.25 : 1) * Math.min(0.9, tries * 1.22)) return;
+    const legs = this.offense.stats[first.player.id]!;
+    const safe = this.rng() < success;
+    this.bases = [null, safe ? first : null, this.bases[2] ?? null];
+    if (safe) { legs.sb++; legs.mvp += 0.2 * this.leverage(); } else { legs.cs++; legs.mvp -= 0.4 * this.leverage(); this.recordOuts(1); }
+    if (this.record) this.emit('steal', describeSteal(first.player.name, safe, this.textRng), { batterId: first.player.id, runs: 0 });
   }
 
   private homer(batter: Player, mound: Mound, bat: StatLine, arm: StatLine, leverage: number) {
@@ -259,13 +287,14 @@ class Game {
     return outcome;
   }
 
-  private ballInPlayOut(batter: Player, mound: Mound, bat: StatLine, arm: StatLine, leverage: number): Outcome {
+  private ballInPlayOut(batter: Player, mound: Mound, bat: StatLine, arm: StatLine, rates: MatchupRates, leverage: number): Outcome {
     const defense = this.fielding;
     const me = (earned: boolean): Runner => ({ player: batter, charged: mound, earned });
     const [first, second, third] = this.bases;
 
-    if (this.rng() < 0.022 - (defense.defense - AVERAGE_DEFENSE) * 0.004) {
+    if (this.rng() < (rates.error * BATTER_REACHES) / (1 - rates.hit)) {
       defense.errors++;
+      this.cleanOuts++;
       this.bases = [me(false), first ?? null, second ?? null];
       if (third) this.scoreRun({ ...third, earned: false }, bat, leverage, false);
       return 'error';
@@ -273,8 +302,9 @@ class Game {
 
     const speed = (batter.speed ?? 5) - 5;
     const kind = this.rng();
+    this.grounder = kind < 0.45;
     if (kind < 0.45 && this.outs < 2 && first) {
-      if (this.rng() < Math.min(0.62, Math.max(0.14, 0.46 - 0.045 * speed))) {
+      if (this.rng() < Math.min(0.68, Math.max(0.1, (0.46 - 0.045 * speed) * rates.doublePlay))) {
         bat.dp++;
         this.score(bat, arm, -0.8 * leverage);
         this.recordOuts(2);
@@ -291,6 +321,15 @@ class Game {
         if (third) this.scoreRun(third, bat, leverage, true);
         return 'fieldersChoice';
       }
+    }
+
+    // Some errors don't put the batter on. They let everyone else move up.
+    if (this.bases.some(Boolean) && this.outs < 2 && this.rng() < rates.error * (1 - BATTER_REACHES) * 2) {
+      defense.errors++;
+      this.recordOuts(1);
+      this.bases = [null, first ?? null, second ?? null];
+      if (third) this.scoreRun({ ...third, earned: false }, bat, leverage, false);
+      return 'miscue';
     }
 
     // The runner has to beat the third out, so nothing advances once there are two down.
@@ -333,6 +372,7 @@ class Game {
     const club = this.fielding;
     const made = Math.min(count, 3 - this.outs);
     this.outs += made;
+    this.cleanOuts += made;
     club.stats[club.mound.player.id]!.outs += made;
   }
 
@@ -353,7 +393,7 @@ class Game {
     if (rbi) { bat.rbi++; bat.mvp += 0.5 * leverage; }
     const charged = defense.stats[runner.charged.player.id]!;
     charged.pRuns++;
-    if (runner.earned) charged.pEarned++;
+    if (runner.earned && this.cleanOuts < 3) charged.pEarned++;
     charged.mvp -= leverage;
 
     const lead = club.runs - defense.runs;

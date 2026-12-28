@@ -1,28 +1,23 @@
-import { ERA_IDS, ERAS, neutralRates } from './matchup';
+import { eraEnvironments } from './data/history';
+import { ERA_IDS, ERA_LABELS, leagueRates, ownLeagueRates, type MatchupRates } from './matchup';
 import type { EraId, Player } from './types';
 
-export interface SeasonLine { era: EraId; label: string; ab: number; h: number; d: number; t: number; hr: number; r: number; rbi: number; bb: number; so: number; avg: number; ops: number }
+export interface SeasonLine { label: string; era: EraId | null; ab: number; h: number; d: number; t: number; hr: number; bb: number; so: number; avg: number; obp: number; slg: number }
 const PLATE_APPEARANCES = 650;
 
-/**
- * What a hitter's typical full season would look like in each era.
- * These are exact expected values, so there's nothing to simulate and the answer never wobbles.
- */
-export function projectAcrossEras(player: Player): SeasonLine[] {
-  return ERA_IDS.map((era) => {
-    const r = neutralRates(player, era);
-    const bb = r.bb * PLATE_APPEARANCES;
-    const so = r.so * PLATE_APPEARANCES;
-    const hr = r.hr * PLATE_APPEARANCES;
-    const other = (PLATE_APPEARANCES - bb - so - hr) * r.hit;
-    const h = other + hr;
-    const ab = PLATE_APPEARANCES - bb;
-    const d = other * r.double;
-    const t = other * r.triple;
-    const slg = (h + d + 2 * t + 3 * hr) / ab;
-    return {
-      era, label: ERAS[era].label, ab, h, d, t, hr, bb, so,
-      r: hr + (other + bb) * 0.33, rbi: hr * 1.6 + other * 0.27 + bb * 0.02, avg: h / ab, ops: (h + bb) / PLATE_APPEARANCES + slg,
-    };
-  });
+export function seasonLine(r: MatchupRates, label: string, era: EraId | null): SeasonLine {
+  const pa = PLATE_APPEARANCES;
+  const [bb, hbp, so, hr] = [r.bb * pa, r.hbp * pa, r.so * pa, r.hr * pa];
+  const other = (pa - bb - hbp - so - hr) * r.hit;
+  const h = other + hr;
+  const ab = pa - bb - hbp;
+  const [d, t] = [other * r.double, other * r.triple];
+  return { label, era, ab, h, d, t, hr, bb, so, avg: h / ab, obp: (h + bb + hbp) / pa, slg: (h + d + 2 * t + 3 * hr) / ab };
 }
+
+/** A hitter's typical full season in each era, keeping how far he stood above the hitters of his own time. */
+export const projectAcrossEras = (player: Player): SeasonLine[] =>
+  ERA_IDS.map((era) => seasonLine(leagueRates(eraEnvironments[era], { batter: player }), ERA_LABELS[era], era));
+
+/** The same season against his real league, which should match his career. */
+export const ownSeason = (player: Player): SeasonLine => seasonLine(ownLeagueRates(player, 'bat'), 'His own league', null);

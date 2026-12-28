@@ -2,9 +2,10 @@ export type Position = 'C' | '1B' | '2B' | '3B' | 'SS' | 'OF' | 'DH' | 'P';
 export type EraId = 'dead' | '30s' | '50s' | '70s' | '80s' | '90s' | 'modern';
 export type Status = 'Hall of Famer' | 'Legend' | 'Active';
 
-export interface Batting { avg: number; hr: number; rbi: number; bb: number; so: number; ab: number }
+/** Career totals. `so` is null where batter strikeouts weren't recorded. */
+export interface Batting { g: number; ab: number; r: number; h: number; d: number; t: number; hr: number; rbi: number; bb: number; so: number | null; hbp: number; sf: number; sb: number; pa: number }
 /** `outs` is innings pitched x 3, so partial innings stay exact. */
-export interface Pitching { era: number; so: number; w: number; outs: number; bb: number; h: number; sv: number }
+export interface Pitching { g: number; gs: number; w: number; l: number; sv: number; outs: number; h: number; er: number; hr: number; bb: number; so: number; hbp: number; bf: number }
 
 export interface Player {
   id: number;
@@ -12,6 +13,10 @@ export interface Player {
   positions: readonly Position[];
   status: Status;
   era: EraId;
+  /** First and last season. */
+  years: readonly number[];
+  /** The club he played most of his games for. */
+  team: string;
   speed?: number;
   defense?: number;
   batting?: Batting;
@@ -42,9 +47,9 @@ export interface Team { name: string; roster: Roster; order: number[]; stadium: 
 
 export interface StatLine {
   // batting
-  pa: number; ab: number; r: number; h: number; d: number; t: number; hr: number; rbi: number; bb: number; so: number; sf: number; dp: number;
+  pa: number; ab: number; r: number; h: number; d: number; t: number; hr: number; rbi: number; bb: number; so: number; sf: number; dp: number; hbp: number; sb: number; cs: number;
   // pitching
-  outs: number; pHits: number; pRuns: number; pEarned: number; pWalks: number; pStrikeouts: number; pHomers: number; pitches: number;
+  outs: number; pHits: number; pRuns: number; pEarned: number; pWalks: number; pHitBatters: number; pStrikeouts: number; pHomers: number; pitches: number;
   w: number; l: number; sv: number;
   // plate discipline, credited to both batter and pitcher
   seen: number; inZone: number; swingsIn: number; swingsOut: number; contactIn: number; contactOut: number; firstStrikes: number;
@@ -52,11 +57,11 @@ export interface StatLine {
 }
 
 export type Side = 'away' | 'home';
-export type Outcome = 'walk' | 'strikeout' | 'homer' | 'triple' | 'double' | 'single' | 'error' | 'out' | 'sacFly' | 'fieldersChoice' | 'doublePlay';
+export type Outcome = 'walk' | 'hitByPitch' | 'strikeout' | 'homer' | 'triple' | 'double' | 'single' | 'error' | 'miscue' | 'out' | 'sacFly' | 'fieldersChoice' | 'doublePlay';
 
 /** One entry in the play-by-play, with everything needed to redraw the scoreboard at that moment. */
 export interface PlayEvent {
-  kind: 'play' | 'pitching' | 'inning' | 'final';
+  kind: 'play' | 'steal' | 'pitching' | 'inning' | 'final';
   text: string;
   inning: number;
   top: boolean;

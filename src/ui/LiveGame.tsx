@@ -3,12 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { ordinal } from '../engine/game';
 import { seriesWinner } from '../engine/series';
-import { lineSummary } from '../engine/stats';
+import { careerEra, lineSummary } from '../engine/stats';
 import type { GameResult, PlayEvent } from '../engine/types';
 import { useGame, type Live } from '../store/game';
-import { Portrait } from './art';
+import { Badge, Portrait } from './art';
+import { nudge } from './Backdrop';
 import { BoxScore } from './BoxScore';
+import { slash } from './PlayerPicker';
 import { go } from './route';
+import { Plate } from './bits';
 import { boardAt, Scoreboard } from './Scoreboard';
 
 const SPEEDS = [{ label: '1×', delay: 1500 }, { label: '2×', delay: 700 }, { label: '5×', delay: 260 }] as const;
@@ -38,56 +41,85 @@ function Playback({ live }: { live: Live }) {
   const board = useMemo(() => boardAt(events, shown, { away: result.away.name, home: result.home.name }), [events, shown, result]);
   const toNextHalf = () => { const next = events.findIndex((e, i) => i >= shown && (e.kind === 'inning' || e.kind === 'final')); setShown(next === -1 ? events.length : next + 1); };
 
+  useEffect(() => {
+    if (now.kind === 'final') nudge(1);
+    else if (now.outcome === 'homer') nudge(1);
+    else if (now.runs) nudge(0.6);
+    else if (now.kind === 'play') nudge(0.12);
+  }, [now]);
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-3xl">{live.title}</h1>
-        <p className="text-dim">{result.stadium}</p>
-      </div>
-      <Scoreboard {...board} batting={done ? null : now.top ? 'away' : 'home'} />
-      {done ? <Final live={live} /> : (
+    <div className="space-y-6">
+      <h1 className="sr-only">{live.title}</h1>
+      <ScoreHeader event={now} away={result.away.name} home={result.home.name} done={done} place={result.stadium} />
+      {done ? null : (
         <>
-          <Situation event={now} />
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
-            <button className="btn btn-gold px-2 sm:min-w-32 sm:px-4" onClick={() => setPlaying(!playing)}>{playing ? <><Pause className="size-5" aria-hidden />Pause</> : <><Play className="size-5" aria-hidden />Play</>}</button>
-            <button className="btn btn-line px-2 whitespace-nowrap sm:px-4" onClick={toNextHalf}><SkipForward className="size-5 max-[359px]:hidden" aria-hidden />Next half</button>
+          <Situation events={events} shown={shown} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn btn-main min-w-28" onClick={() => setPlaying(!playing)}>{playing ? <><Pause className="size-5" aria-hidden />Pause</> : <><Play className="size-5" aria-hidden />Play</>}</button>
+            <button className="btn btn-line" onClick={toNextHalf}><SkipForward className="size-5" aria-hidden />Next half</button>
             <button className="btn btn-line" onClick={() => setShown(events.length)}><FastForward className="size-5" aria-hidden />Final</button>
-            <div role="group" aria-label="Speed" className="col-span-3 flex gap-2 sm:ml-auto">
-              {SPEEDS.map((s, i) => <button key={s.label} className="chip flex-1 justify-center" aria-pressed={i === speed} onClick={() => setSpeed(i)}>{s.label}</button>)}
-              {!playing && <button className="chip flex-2 justify-center" onClick={() => setShown(shown + 1)}>Next play</button>}
+            <div role="group" aria-label="Speed" className="chips sm:ml-auto">
+              {SPEEDS.map((s, i) => <button key={s.label} className="chip" aria-pressed={i === speed} onClick={() => setSpeed(i)}>{s.label}</button>)}
+              {!playing && <button className="chip" onClick={() => setShown(shown + 1)}>Next play</button>}
             </div>
           </div>
         </>
       )}
+      {done && <Final live={live} />}
+      <Scoreboard {...board} batting={done ? null : now.top ? 'away' : 'home'} />
+      {done && <BoxScore result={result} />}
       <Feed events={events.slice(0, shown)} />
     </div>
   );
 }
 
-function Situation({ event }: { event: PlayEvent }) {
-  const pitcher = event.pitcherId === undefined ? null : getPlayer(event.pitcherId);
-  const batter = event.batterId === undefined ? null : getPlayer(event.batterId);
-  const onBase = event.bases.map((id) => (id === null ? null : getPlayer(id).name));
-  const names = ['First', 'Second', 'Third'];
-  const summary = onBase.flatMap((n, i) => (n ? [`${names[i]}: ${n}`] : [])).join('. ') || 'Bases empty';
+function ScoreHeader({ event, away, home, done, place }: { event: PlayEvent; away: string; home: string; done: boolean; place: string }) {
+  const side = (name: string, runs: number, right: boolean) => (
+    <div className={`flex min-w-0 items-center gap-3 sm:gap-5 ${right ? 'flex-row-reverse text-right' : ''}`}>
+      <div className="min-w-0"><Badge name={name} size={44} /><p className="mt-1.5 truncate font-semibold">{name}</p></div>
+      <p className="num text-[clamp(3.6rem,17vw,8rem)] leading-[0.8]"><Plate value={runs} /></p>
+    </div>
+  );
+  const onBase = event.bases.flatMap((id, i) => (id === null ? [] : [`${['First', 'Second', 'Third'][i]}: ${getPlayer(id).name}`])).join('. ') || 'Bases empty';
   return (
-    <section aria-label="Current play" className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-3 rounded-md bg-panel p-4 ring-1 ring-rail">
+    <section aria-label="Score" className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      {side(away, event.score.away, false)}
       <div className="text-center">
-        <svg viewBox="0 0 100 78" className="w-26 sm:w-32" role="img" aria-label={summary}>
-          {([[72, 46], [50, 24], [28, 46]] as const).map(([x, y], i) => (
-            <rect key={i} x={x - 11} y={y - 11} width="22" height="22" rx="1.5" transform={`rotate(45 ${x} ${y})`} fill={event.bases[i] ? 'var(--color-gold)' : 'var(--color-plate)'} stroke="var(--color-chalk)" strokeWidth="2.5" />
-          ))}
-        </svg>
-        <p className="num text-xl leading-tight">{event.top ? 'Top' : 'Bottom'} {ordinal(event.inning)}</p>
-        <p className="mt-1 flex items-center justify-center gap-1.5" aria-label={`${event.outs} out`}>
-          {[0, 1, 2].map((i) => <span key={i} className={`size-3.5 rounded-full ring-2 ring-chalk/50 ${i < event.outs ? 'bg-stitch' : 'bg-plate'}`} />)}
-          <span className="ml-1 text-base text-dim" aria-hidden>out</span>
-        </p>
+        {done ? <><p className="num text-xl">Final</p><p className="max-w-24 text-sm text-dim">{place}</p></> : (
+          <>
+            <p className="num text-lg whitespace-nowrap">{event.top ? 'Top' : 'Bottom'} {ordinal(event.inning)}</p>
+            <svg viewBox="14 8 72 54" className="mx-auto my-2 w-16 sm:w-20" role="img" aria-label={onBase}>
+              {([[70, 44], [50, 24], [30, 44]] as const).map(([x, y], i) => <rect key={i} x={x - 9.5} y={y - 9.5} width="19" height="19" rx="3" transform={`rotate(45 ${x} ${y})`} fill={event.bases[i] ? 'var(--color-gold)' : 'rgb(170 195 255 / 0.16)'} />)}
+            </svg>
+            <p className="flex justify-center gap-1.5" role="img" aria-label={`${event.outs} out`}>{[0, 1, 2].map((i) => <span key={i} className={`size-2.5 rounded-full ${i < event.outs ? 'bg-stitch' : 'bg-[rgb(170_195_255/0.2)]'}`} />)}</p>
+          </>
+        )}
       </div>
-      <div className="min-w-0 self-stretch">
-        <p aria-live="polite" className={`font-slab flex min-h-22 items-center text-xl leading-tight font-semibold min-[360px]:text-[1.45rem] sm:text-3xl ${event.runs ? 'text-gold' : ''}`}>{event.text}</p>
+      {side(home, event.score.home, true)}
+    </section>
+  );
+}
+
+const HITS = new Set(['single', 'double', 'triple', 'homer']);
+const NOT_AT_BAT = new Set(['walk', 'hitByPitch', 'sacFly']);
+
+function Situation({ events, shown }: { events: PlayEvent[]; shown: number }) {
+  const event = events[shown - 1]!;
+  const batter = event.kind !== 'play' || event.batterId === undefined ? null : getPlayer(event.batterId);
+  const pitcher = event.kind !== 'play' || event.pitcherId === undefined ? null : getPlayer(event.pitcherId);
+  const today = events.slice(0, shown).filter((e) => e.kind === 'play' && e.batterId === event.batterId);
+  const hits = today.filter((e) => HITS.has(e.outcome!)).length;
+  const atBats = today.filter((e) => !NOT_AT_BAT.has(e.outcome!)).length;
+  return (
+    <section aria-label="Current play">
+      <p key={shown} aria-live="polite" className={`arrive flex min-h-[7.5rem] items-end text-[clamp(1.7rem,6.2vw,3.4rem)] leading-[1.06] font-extrabold tracking-tight text-balance sm:min-h-[9rem] ${event.runs ? 'text-gold' : event.kind === 'play' || event.kind === 'steal' ? '' : 'text-dim'}`}>{event.text}</p>
+      <div className="mt-5 grid min-h-[4.6rem] gap-3 sm:grid-cols-2">
         {batter && pitcher && (
-          <p className="mt-2 flex items-center gap-2 text-base text-dim"><Portrait player={batter} size={30} /><span className="min-w-0 truncate">{batter.name} against {pitcher.name}</span></p>
+          <>
+            <div className="flex items-center gap-3"><Portrait player={batter} size={46} /><p className="min-w-0 leading-snug"><span className="font-semibold">{batter.name}</span>, {hits}-for-{atBats} today<span className="block truncate text-sm text-dim">Career {slash(batter)}</span></p></div>
+            <div className="flex items-center gap-3"><Portrait player={pitcher} size={46} /><p className="min-w-0 leading-snug"><span className="font-semibold">{pitcher.name}</span> pitching<span className="block truncate text-sm text-dim">Career {careerEra(pitcher.pitching!).toFixed(2)} ERA, {pitcher.pitching!.so.toLocaleString()} strikeouts</span></p></div>
+          </>
         )}
       </div>
     </section>
@@ -98,9 +130,9 @@ function Feed({ events }: { events: PlayEvent[] }) {
   return (
     <section aria-label="Play by play">
       <h2 className="mb-2 text-2xl">Play by play</h2>
-      <ol reversed className="max-h-[28rem] overflow-y-auto rounded-md bg-plate/60 text-base" tabIndex={0}>
+      <ol reversed className="max-h-[28rem] overflow-y-auto rounded-2xl glass text-base" tabIndex={0}>
         {events.map((e, i) => (
-          <li key={i} className={e.kind === 'inning' ? 'num sticky top-0 bg-panel px-3 py-1.5 text-lg' : `flex gap-3 border-t border-rail/60 px-3 py-2 ${e.kind === 'pitching' ? 'text-dim' : ''} ${e.runs || e.kind === 'final' ? 'font-semibold text-gold' : ''}`}>
+          <li key={i} className={e.kind === 'inning' ? 'sticky top-0 bg-panel px-4 py-2 font-bold' : `flex gap-3 border-t border-rail px-4 py-2.5 ${e.kind === 'pitching' ? 'text-dim' : ''} ${e.runs || e.kind === 'final' ? 'font-semibold text-gold' : ''}`}>
             <span className="flex-1">{e.text}</span>
             {!!e.runs && <span className="num shrink-0">{e.score.away}-{e.score.home}</span>}
           </li>
@@ -113,9 +145,9 @@ function Feed({ events }: { events: PlayEvent[] }) {
 export function MvpCard({ title, playerId, detail }: { title: string; playerId: number; detail: string }) {
   const player = getPlayer(playerId);
   return (
-    <div className="stock flex items-center gap-4 rounded-sm p-3">
+    <div className="glass flex items-center gap-4 rounded-2xl p-4">
       <Portrait player={player} size={68} />
-      <div className="min-w-0"><p className="text-base text-ink-dim">{title}</p><p className="num text-2xl leading-tight">{player.name}</p><p>{detail}</p></div>
+      <div className="min-w-0"><p className="text-base text-dim">{title}</p><p className="num text-2xl leading-tight">{player.name}</p><p>{detail}</p></div>
     </div>
   );
 }
@@ -138,19 +170,18 @@ function Final({ live: { result, from } }: { live: Live }) {
   const active = from === 'series' ? series : from === 'playoffs' ? playoffs?.series : null;
   return (
     <div className="space-y-4">
-      <p className="font-slab text-3xl leading-tight font-bold text-gold" role="status">{recap(result)}</p>
+      <p className="text-[clamp(1.9rem,6.5vw,3.6rem)] leading-[1.05] font-extrabold tracking-tight text-gold" role="status">{recap(result)}</p>
       <MvpCard title="Player of the game" playerId={mvp.playerId} detail={lineSummary(result[mvp.side].stats[mvp.playerId]!)} />
       <div className="flex flex-wrap gap-2">
-        {from === 'game' && <><button className="btn btn-gold" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('setup')}>Change teams</button></>}
-        {from === 'season' && <><button className="btn btn-gold" onClick={() => go('season')}>Back to the season</button>{season && season.day <= 90 && <button className="btn btn-line" onClick={watchDay}>Watch the next game</button>}</>}
+        {from === 'game' && <><button className="btn btn-main" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('setup')}>Change teams</button></>}
+        {from === 'season' && <><button className="btn btn-main" onClick={() => go('season')}>Back to the season</button>{season && season.day <= 90 && <button className="btn btn-line" onClick={watchDay}>Watch the next game</button>}</>}
         {active && (from === 'series' || from === 'playoffs') && (
           <>
-            {seriesWinner(active) === null && <button className="btn btn-gold" onClick={() => advanceSeries(from, 'watch')}>Watch game {active.games.length + 1}</button>}
-            <button className={`btn ${seriesWinner(active) === null ? 'btn-line' : 'btn-gold'}`} onClick={() => go(from === 'series' ? 'series' : 'season')}>Back to the series</button>
+            {seriesWinner(active) === null && <button className="btn btn-main" onClick={() => advanceSeries(from, 'watch')}>Watch game {active.games.length + 1}</button>}
+            <button className={`btn ${seriesWinner(active) === null ? 'btn-line' : 'btn-main'}`} onClick={() => go(from === 'series' ? 'series' : 'season')}>Back to the series</button>
           </>
         )}
       </div>
-      <BoxScore result={result} />
     </div>
   );
 }

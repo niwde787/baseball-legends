@@ -19,7 +19,7 @@ export function leaderboards(entries: Entry[], games: number, size = 5): { batti
   return {
     batting: [
       board('Batting average', bats, average, formatRate), board('Home runs', entries, (s) => s.hr, String),
-      board('Runs batted in', entries, (s) => s.rbi, String), board('OPS', bats, ops, formatRate),
+      board('Runs batted in', entries, (s) => s.rbi, String), board('OPS', bats, ops, formatRate), board('Stolen bases', entries, (s) => s.sb, String),
     ],
     pitching: [
       board('ERA', arms, (s) => earnedRunAverage(s) ?? Infinity, formatEra, true), board('Strikeouts', entries, (s) => s.pStrikeouts, String),

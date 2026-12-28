@@ -28,10 +28,10 @@ describe('a simulated game', () => {
     });
   });
 
-  it('does not count walks or sacrifice flies as at-bats', () => {
+  it('does not count walks, hit batters or sacrifice flies as at-bats', () => {
     each((_, mine) => {
       for (const s of Object.values(mine.stats)) {
-        expect(s.pa).toBe(s.ab + s.bb + s.sf);
+        expect(s.pa).toBe(s.ab + s.bb + s.hbp + s.sf);
         expect(s.h).toBeLessThanOrEqual(s.ab);
       }
     });
@@ -46,6 +46,7 @@ describe('a simulated game', () => {
       expect(sum(theirs, 'pHits')).toBe(sum(mine, 'h'));
       expect(mine.hits).toBe(sum(mine, 'h'));
       expect(sum(theirs, 'pWalks')).toBe(sum(mine, 'bb'));
+      expect(sum(theirs, 'pHitBatters')).toBe(sum(mine, 'hbp'));
       expect(sum(theirs, 'pStrikeouts')).toBe(sum(mine, 'so'));
       expect(sum(theirs, 'pHomers')).toBe(sum(mine, 'hr'));
     });

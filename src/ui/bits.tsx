@@ -14,7 +14,7 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
   return (
     <dialog
       ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className={`h-dvh max-h-none w-full max-w-none bg-panel text-chalk sm:h-auto sm:max-h-[88dvh] sm:rounded-md ${wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl'}`}
+      className={`h-dvh max-h-none w-full max-w-none bg-[#0e1830] text-chalk sm:h-auto sm:max-h-[88dvh] sm:rounded-2xl ${wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl'}`}
     >
       <div className="flex h-full max-h-dvh flex-col sm:max-h-[88dvh]">
         <header className="flex items-center justify-between gap-3 border-b border-rail py-2 pr-2 pl-4">
@@ -37,7 +37,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: { label
     (e.currentTarget.querySelector(`[data-tab="${next.id}"]`) as HTMLElement | null)?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={move} className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label={label} onKeyDown={move} className="chips w-fit">
       {tabs.map((t) => (
         <button key={t.id} role="tab" data-tab={t.id} aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} className="chip" onClick={() => onChange(t.id)}>{t.label}</button>
       ))}

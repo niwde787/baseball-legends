@@ -1,5 +1,6 @@
 import { getPlayer, players } from './data/players';
-import { neutralRates, pitcherRunValue, runValue } from './matchup';
+import { eraEnvironments } from './data/history';
+import { leagueRates, runValue } from './matchup';
 import { pick, type Rng } from './rng';
 import {
   ALL_SLOTS, FIELD_SLOTS, PITCHER_SLOTS, RELIEF_SLOTS,
@@ -50,8 +51,8 @@ export function remove(team: Team, slot: Slot): Team {
 
 // --- Ratings ------------------------------------------------------------------------------------
 
-const batValue = new Map(players.filter((p) => p.batting).map((p) => [p.id, runValue(neutralRates(p, 'modern'))]));
-const armValue = new Map(players.filter((p) => p.pitching).map((p) => [p.id, -pitcherRunValue(p)]));
+const batValue = new Map(players.filter((p) => p.batting).map((p) => [p.id, runValue(leagueRates(eraEnvironments.modern, { batter: p }))]));
+const armValue = new Map(players.filter((p) => p.pitching).map((p) => [p.id, -runValue(leagueRates(eraEnvironments.modern, { pitcher: p }))]));
 const batScale = percentiles(batValue);
 const armScale = percentiles(armValue);
 
@@ -76,7 +77,7 @@ export function teamRating(team: Team): { bats: number; arms: number } {
   return { bats: mean(FIELD_SLOTS), arms: mean(PITCHER_SLOTS) };
 }
 
-const isReliever = (player: Player) => (player.pitching?.sv ?? 0) >= 150;
+const isReliever = (player: Player) => (player.pitching?.sv ?? 0) >= 100 && player.pitching!.gs < 400;
 
 // --- Building teams -----------------------------------------------------------------------------
 
@@ -116,9 +117,9 @@ export function fillTeam(team: Team, { rng, taken = new Set(), style, eras }: Fi
 export function suggestOrder(team: Team): number[] {
   const remaining = FIELD_SLOTS.flatMap((slot) => team.roster[slot] ?? []).map((id) => {
     const player = getPlayer(id);
-    const r = neutralRates(player, 'modern');
-    const hits = (1 - r.bb - r.so - r.hr) * r.hit;
-    return { id, onBase: r.bb + r.hr + hits + (player.speed ?? 5) * 0.004, power: r.hr * 2.5 + hits * r.double, value: runValue(r) };
+    const r = leagueRates(eraEnvironments.modern, { batter: player });
+    const hits = (1 - r.bb - r.hbp - r.so - r.hr) * r.hit;
+    return { id, onBase: r.bb + r.hbp + r.hr + hits + (player.speed ?? 5) * 0.004, power: r.hr * 2.5 + hits * r.double, value: runValue(r) };
   });
   const take = (key: 'onBase' | 'power' | 'value') => {
     const best = remaining.reduce((a, b) => (b[key] > a[key] ? b : a));

@@ -25,12 +25,12 @@ export function DerbyScreen() {
       <div><h1 className="text-4xl">Home run derby</h1><p className="mt-1 max-w-prose text-dim">Eight hitters with at least {MIN_HOMERS} career homers. Three minutes each, two in the final, and 30 bonus seconds for two shots of 440 feet or more.</p></div>
       <ul className="grid gap-2 sm:grid-cols-2">
         {field.map((id, i) => (
-          <li key={id}><button className="stock flex w-full items-center gap-3 rounded-sm p-2 text-left hover:bg-white" onClick={() => setEditing(i)}><Portrait player={getPlayer(id)} size={48} /><span className="flex-1"><span className="num block text-xl leading-tight">{getPlayer(id).name}</span><span className="text-ink-dim">{getPlayer(id).batting!.hr} career homers</span></span><span className="text-base underline underline-offset-4">Change</span></button></li>
+          <li key={id}><button className="glass flex w-full items-center gap-3 rounded-sm p-2 text-left hover:bg-chalk/10" onClick={() => setEditing(i)}><Portrait player={getPlayer(id)} size={48} /><span className="flex-1"><span className="num block text-xl leading-tight">{getPlayer(id).name}</span><span className="text-dim">{getPlayer(id).batting!.hr} career homers</span></span><span className="text-base underline underline-offset-4">Change</span></button></li>
         ))}
       </ul>
       <label className="block max-w-md"><span className="mb-1 block text-dim">Ballpark</span><select className="field" value={park} onChange={(e) => setPark(e.target.value)}>{stadiums.map((s) => <option key={s.name}>{s.name}</option>)}</select></label>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-gold" onClick={() => setDerby(createDerby(field, park))}>Start the derby</button>
+        <button className="btn btn-main" onClick={() => setDerby(createDerby(field, park))}>Start the derby</button>
         <button className="btn btn-line" onClick={() => setField(randomField(createRng(randomSeed())))}><Shuffle className="size-5" aria-hidden />New hitters</button>
       </div>
       {editing !== null && <PlayerPicker title="Derby hitter" side="bat" rating={rate} allowed={(p) => poolIds.has(p.id) && !field.includes(p.id)} onClose={() => setEditing(null)} onPick={(p) => { setField(field.map((id, i) => (i === editing ? p.id : id))); setEditing(null); }} />}
@@ -56,8 +56,8 @@ function DerbyRun({ derby, onChange, onQuit }: { derby: Derby; onChange: (d: Der
       {winner !== null && <MvpCard title={`Champion, ${derby.stadium}`} playerId={seedPlayer(derby, winner).id} detail={`${derby.matches.filter((m) => m.seeds!.includes(winner)).reduce((t, m) => t + m.result!.rounds[m.seeds!.indexOf(winner)]!.homers, 0)} homers over three rounds`} />}
       {current?.result && <Matchup key={watching} derby={derby} match={watching!} onSettled={() => setSettled(true)} />}
       <div className="flex flex-wrap gap-2">
-        {next >= 0 && <button className="btn btn-gold max-w-full" disabled={!settled} onClick={play}>{watching === null ? 'First matchup' : 'Next'}: {names(derby.matches[next]!.seeds!)}</button>}
-        <button className={`btn ${next < 0 && settled ? 'btn-gold' : 'btn-line'}`} onClick={onQuit}>New derby</button>
+        {next >= 0 && <button className="btn btn-main max-w-full" disabled={!settled} onClick={play}>{watching === null ? 'First matchup' : 'Next'}: {names(derby.matches[next]!.seeds!)}</button>}
+        <button className={`btn ${next < 0 && settled ? 'btn-main' : 'btn-line'}`} onClick={onQuit}>New derby</button>
       </div>
       <section aria-label="Bracket">
         <h2 className="mb-2 text-2xl">Bracket</h2>
@@ -67,7 +67,7 @@ function DerbyRun({ derby, onChange, onQuit }: { derby: Derby; onChange: (d: Der
               <h3 className="mb-2 text-lg text-dim">{ROUND_NAMES[round]}{round === 2 && 's'}</h3>
               <ol className="space-y-2">
                 {shown.matches.map((m, i) => m.round === round && (
-                  <li key={i} className="rounded-sm bg-plate/60 px-3 py-2">
+                  <li key={i} className="rounded-xl bg-plate/70 px-3 py-2">
                     {([0, 1] as const).map((side) => {
                       const seed = m.seeds?.[side];
                       if (seed === undefined) return <p key={side} className="py-1 text-dim">To be decided</p>;
@@ -118,10 +118,10 @@ function Hitter({ player, round, seen, park, won }: { player: Player; round: Rou
   const last = homers.at(-1);
   const over = seen >= round.swings.length;
   return (
-    <section aria-label={player.name} className={`rounded-md bg-panel p-3 ring-1 ${won ? 'ring-2 ring-gold' : 'ring-rail'}`}>
+    <section aria-label={player.name} className={`rounded-2xl glass p-3 ring-1 ${won ? 'ring-2 ring-gold' : 'ring-rail'}`}>
       <div className="flex items-center gap-3">
         <Portrait player={player} size={48} />
-        <div className="min-w-0 flex-1"><h2 className="truncate text-2xl">{player.name}</h2><p className="text-base text-dim">{last ? `Longest ${Math.max(...homers.map((h) => h.distance))} ft` : 'Stepping in'}{over && round.bonus && ', earned bonus time'}{over && round.swingOff !== null && `, ${round.swingOff} in the swing-off`}</p></div>
+        <div className="min-w-0 flex-1"><h2 className="truncate text-xl">{player.name}</h2><p className="text-base text-dim">{last ? `Longest ${Math.max(...homers.map((h) => h.distance))} ft` : 'Stepping in'}{over && round.bonus && ', earned bonus time'}{over && round.swingOff !== null && `, ${round.swingOff} in the swing-off`}</p></div>
         <span className="plate size-16 text-5xl" aria-label={`${homers.length} homers`}>{homers.length}</span>
       </div>
       <Ballpark stadium={getStadium(park)} className="mt-2 w-full" top={530}>

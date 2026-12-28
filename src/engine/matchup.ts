@@ -1,71 +1,83 @@
+import { contexts, eraEnvironments } from './data/history';
 import type { EraId, Player, Stadium } from './types';
 
 /**
- * League environment for each era, per plate appearance.
- * `spread` is how much of a player's edge over his own league would survive against modern competition.
- * Talent was less even in older leagues, so stars stood further above the pack.
+ * Seven rates describe a league: walks, hit by pitch, strikeouts and homers per plate appearance,
+ * hits per ball in play, then doubles and triples per non-homer hit.
  */
-export interface EraBaseline { label: string; bb: number; so: number; hr: number; babip: number; triples: number; spread: number }
+type Seven = readonly number[];
+const [BB, HBP, SO, HR, HIT, DOUBLE, TRIPLE] = [0, 1, 2, 3, 4, 5, 6] as const;
 
-export const ERAS: Record<EraId, EraBaseline> = {
-  dead: { label: 'Dead-ball era', bb: 0.08, so: 0.1, hr: 0.008, babip: 0.285, triples: 1.9, spread: 0.64 },
-  '30s': { label: '1920s to 1940s', bb: 0.09, so: 0.08, hr: 0.015, babip: 0.29, triples: 1.5, spread: 0.67 },
-  '50s': { label: '1950s and 1960s', bb: 0.09, so: 0.11, hr: 0.025, babip: 0.28, triples: 1.2, spread: 0.84 },
-  '70s': { label: '1970s', bb: 0.08, so: 0.13, hr: 0.02, babip: 0.28, triples: 1.1, spread: 0.92 },
-  '80s': { label: '1980s', bb: 0.08, so: 0.14, hr: 0.02, babip: 0.29, triples: 1.05, spread: 0.92 },
-  '90s': { label: '1990s', bb: 0.09, so: 0.16, hr: 0.03, babip: 0.295, triples: 1, spread: 0.96 },
-  modern: { label: 'Modern', bb: 0.085, so: 0.23, hr: 0.035, babip: 0.3, triples: 0.9, spread: 1 },
+export interface Environment {
+  lg: Seven;
+  /** How spread out talent was compared with today, for hitters and for pitchers. */
+  sd: Seven;
+  sdArm: Seven;
+  /** Errors per ball in play, and double plays per runner reaching first. */
+  err: number;
+  dp: number;
+  /** Real runs per team per game. */
+  runs: number;
+}
+export interface PlayerContext {
+  /** The average hitter in the leagues and years he played. `so` is his known strikeouts, those plate appearances, and the league rate over them. */
+  bat?: { lg: Seven; sd: Seven; err: number; dp: number; so: Seven; cs: Seven };
+  /** `cmp` is what the average pitcher allowed. `lg` is what hitters did, once pitchers' own at-bats are left out. */
+  arm?: { cmp: Seven; lg: Seven; sd: Seven; err: number; dp: number };
+}
+
+export const ERA_LABELS: Record<EraId, string> = {
+  dead: 'Before 1920', '30s': '1920 to 1945', '50s': '1946 to 1969', '70s': '1970s', '80s': '1980s', '90s': '1990 to 2005', modern: '2006 to today',
 };
-export const ERA_IDS = Object.keys(ERAS) as EraId[];
+export const ERA_IDS = Object.keys(ERA_LABELS) as EraId[];
 
 const logit = (p: number) => Math.log(p / (1 - p));
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 
-/** How far a player sits above or below his own league, in log-odds. */
-export interface Edge { bb: number; so: number; hr: number; hit: number }
+/** A player's gap from his own league in log-odds, before any adjustment. */
+interface Edge { gap: Seven; sd: Seven; lg: Seven; err: number; dp: number }
 
-const batterEdges = new Map<number, Edge>();
-const pitcherEdges = new Map<number, Edge>();
+// Every rate is nudged toward league average, as if he had a few more ordinary games on his record.
+// It doesn't touch a full career. It matters for someone with only a few hundred recorded at-bats.
+const BAT_TRUST = [40, 80, 20, 55, 250, 80, 80] as const;
+const ARM_TRUST = [60, 200, 25, 400, 900] as const;
+const gapFrom = (made: number, tries: number, league: number, trust: number) => logit((made + league * trust) / (tries + trust)) - logit(league);
+
+const batEdges = new Map<number, Edge>();
+const armEdges = new Map<number, Edge>();
 
 export function batterEdge(player: Player): Edge {
-  const cached = batterEdges.get(player.id);
+  const cached = batEdges.get(player.id);
   if (cached) return cached;
   const b = player.batting;
-  if (!b) throw new Error(`${player.name} has no batting stats`);
-  const era = ERAS[player.era];
-  const pa = b.ab + b.bb;
-  const babip = (b.avg * b.ab - b.hr) / (b.ab - b.so - b.hr);
-  const edge: Edge = {
-    bb: era.spread * (logit(b.bb / pa) - logit(era.bb)),
-    so: era.spread * (logit(b.so / pa) - logit(era.so)),
-    hr: era.spread * (logit(b.hr / pa) - logit(era.hr)),
-    hit: era.spread * 0.85 * (logit(babip) - logit(era.babip)),
-  };
-  batterEdges.set(player.id, edge);
+  const c = contexts[player.id]?.bat;
+  if (!b || !c) throw new Error(`${player.name} has no batting record`);
+  const [knownSo, knownPa, leagueSo] = c.so as [number, number, number];
+  // Batter strikeouts weren't kept in some leagues. With nothing on record, he's treated as average.
+  const soGap = knownPa > 0 ? gapFrom(knownSo, knownPa, leagueSo, BAT_TRUST[SO]) : 0;
+  const soRate = b.so !== null ? b.so / b.pa : sigmoid(logit(c.lg[SO]!) + soGap);
+  const inPlay = b.ab - soRate * b.pa - b.hr + b.sf;
+  const other = b.h - b.hr;
+  const tries = [b.pa, b.pa, 0, b.pa, inPlay, other, other];
+  const made = [b.bb, b.hbp, 0, b.hr, other, b.d, b.t];
+  const gap = c.lg.map((league, i) => (i === SO ? soGap : gapFrom(made[i]!, tries[i]!, league, BAT_TRUST[i]!)));
+  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp };
+  batEdges.set(player.id, edge);
   return edge;
 }
 
 export function pitcherEdge(player: Player): Edge {
-  const cached = pitcherEdges.get(player.id);
+  const cached = armEdges.get(player.id);
   if (cached) return cached;
   const p = player.pitching;
-  if (!p) throw new Error(`${player.name} has no pitching stats`);
-  const era = ERAS[player.era];
-  const faced = p.outs + p.h + p.bb;
-  const leagueHits = era.hr + era.babip * (1 - era.bb - era.so - era.hr);
-  // Homers allowed aren't in the data, so they're estimated from how hard he was to hit.
-  const hits = logit(p.h / faced) - logit(leagueHits);
-  const homers = era.hr * faced * 0.85;
-  const babip = (p.h - homers) / (faced - p.bb - p.so - homers);
-  const edge: Edge = {
-    bb: era.spread * (logit(p.bb / faced) - logit(era.bb)),
-    so: era.spread * (logit(p.so / faced) - logit(era.so)),
-    hr: era.spread * 0.8 * hits,
-    // Pitchers control hits on balls in play far less than batters do.
-    hit: era.spread * 0.4 * (logit(babip) - logit(era.babip)),
-  };
-  pitcherEdges.set(player.id, edge);
+  const c = contexts[player.id]?.arm;
+  if (!p || !c) throw new Error(`${player.name} has no pitching record`);
+  const inPlay = p.bf - p.bb - p.hbp - p.so - p.hr;
+  const pairs = [[p.bb, p.bf], [p.hbp, p.bf], [p.so, p.bf], [p.hr, p.bf], [p.h - p.hr, inPlay]] as const;
+  const gap = [...pairs.map(([made, tries], i) => gapFrom(made, tries, c.cmp[i]!, ARM_TRUST[i]!)), 0, 0];
+  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp };
+  armEdges.set(player.id, edge);
   return edge;
 }
 
@@ -77,76 +89,105 @@ export interface MatchupContext {
   fatigue?: 0 | 1 | 2;
 }
 
-export interface MatchupRates { bb: number; so: number; hr: number; hit: number; double: number; triple: number }
+/**
+ * `bb`, `hbp`, `so` and `hr` are per plate appearance. `hit` and `error` are per ball in play that isn't a homer.
+ * `double` and `triple` are shares of the non-homer hits. `doublePlay` scales the chance of two on a grounder.
+ */
+export interface MatchupRates { bb: number; hbp: number; so: number; hr: number; hit: number; double: number; triple: number; error: number; doublePlay: number }
 
 const FATIGUE = [
   { bb: 0, so: 0, hr: 1, hit: 0 },
   { bb: 0.08, so: -0.08, hr: 1.15, hit: 0.05 },
   { bb: 0.18, so: -0.16, hr: 1.3, hit: 0.1 },
 ] as const;
-
 export const AVERAGE_DEFENSE = 7;
-/** The hitters here stand a touch further above their leagues than the pitchers do. This keeps scoring at real-life levels. */
-const TALENT_OFFSET = 0.045;
+const TODAY_DP = 0.0782;
+
+/** An average player from a given league. */
+const averageBat = (e: Environment): Edge => ({ gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sd, lg: e.lg, err: e.err, dp: e.dp });
+const averageArm = (e: Environment): Edge => ({ gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sdArm, lg: e.lg, err: e.err, dp: e.dp });
 
 /**
  * Chances for one plate appearance.
  *
- * Each player is measured against his own league, then both edges are applied to the midpoint of
- * the two leagues. A 1920s hitter facing a modern pitcher is no longer punished for having played
- * when strikeouts were rare, and the same goes the other way.
- *
- * `bb`, `so` and `hr` are per plate appearance. `hit` is per ball in play. `double` and `triple`
- * are shares of the non-homer hits.
+ * Both players are measured against their own leagues, then meet halfway between the two. If they're from the
+ * same years, each brings exactly the edge he really had. If they aren't, each edge is converted to the talent
+ * spread of the meeting point: standing three times above a league counts for more when that was harder to do.
  */
 export function matchupRates(batter: Player, pitcher: Player, context: MatchupContext = {}): MatchupRates {
-  return ratesFor(batter, batter.era, pitcher.era, pitcherEdge(pitcher), context);
+  return combine(batterEdge(batter), eraEnvironments[batter.era], pitcherEdge(pitcher), eraEnvironments[pitcher.era], context);
 }
 
-/** The same batter against an exactly average pitcher from the given era. */
-export function neutralRates(batter: Player, eraId: EraId): MatchupRates {
-  return ratesFor(batter, eraId, eraId, { bb: 0, so: 0, hr: 0, hit: 0 }, {});
+/** A batter against an average pitcher, a pitcher against an average batter, or two average players. */
+export function leagueRates(e: Environment, players: { batter?: Player; pitcher?: Player } = {}, context: MatchupContext = {}): MatchupRates {
+  const { batter, pitcher } = players;
+  const own = batter ? eraEnvironments[batter.era] : e;
+  const his = pitcher ? eraEnvironments[pitcher.era] : e;
+  return combine(batter ? batterEdge(batter) : averageBat(e), own, pitcher ? pitcherEdge(pitcher) : averageArm(e), his, context, e);
 }
 
-function ratesFor(batter: Player, eraA: EraId, eraB: EraId, against: Edge, context: MatchupContext): MatchupRates {
-  const a = ERAS[eraA];
-  const b = ERAS[eraB];
-  const bat = batterEdge(batter);
+/** What a player did against his own league, with nothing converted. Checks that the engine gives his real numbers back. */
+export function ownLeagueRates(player: Player, side: 'bat' | 'arm'): MatchupRates {
+  const edge = side === 'bat' ? batterEdge(player) : pitcherEdge(player);
+  const sd = [...edge.sd, 1, 1];
+  const league: Environment = { lg: edge.lg, sd, sdArm: sd, err: edge.err, dp: edge.dp, runs: 0 };
+  return combine(side === 'bat' ? edge : averageBat(league), league, side === 'arm' ? edge : averageArm(league), league, {}, league);
+}
+
+function combine(bat: Edge, batEra: Environment, arm: Edge, armEra: Environment, context: MatchupContext, meeting?: Environment): MatchupRates {
   const tired = FATIGUE[context.fatigue ?? 0];
   const park = context.stadium?.factors ?? { hr: 1, triple: 1, double: 1, single: 1 };
-  // Moving up to tougher competition shrinks an edge. Staying in his own era leaves it exactly as it was.
-  const level = 2 / (a.spread + b.spread);
-  const mid = (key: 'bb' | 'so' | 'hr' | 'babip') => (logit(a[key]) + logit(b[key])) / 2;
-
-  const bb = clamp(sigmoid(mid('bb') + level * (bat.bb + against.bb) + tired.bb), 0.01, 0.3);
-  const so = clamp(sigmoid(mid('so') + level * (bat.so + against.so) + tired.so), 0.01, 0.55);
-  const hr = clamp(sigmoid(mid('hr') + level * (bat.hr + against.hr) - TALENT_OFFSET) * tired.hr * park.hr, 0.001, 0.14);
-
-  const speed = batter.speed ?? 5;
-  const power = clamp(level * bat.hr, -1.2, 1.4);
-  const rawTriple = 0.0042 * speed * ((a.triples + b.triples) / 2) * park.triple;
-  const rawDouble = (0.215 + 0.035 * power) * park.double;
-  const rawSingle = Math.max(0.3, 1 - 0.0042 * speed - 0.215 - 0.035 * power) * park.single;
-  const parkHits = rawSingle + rawDouble + rawTriple;
+  const odds = (i: number) => {
+    const level = meeting ? logit(meeting.lg[i]!) : (logit(bat.lg[i]!) + logit(arm.lg[i]!)) / 2;
+    const batSpread = meeting ? meeting.sd[i]! : (bat.sd[i]! + armEra.sd[i]!) / 2;
+    const armSpread = i > HIT ? 1 : meeting ? meeting.sdArm[i]! : (arm.sd[i]! + batEra.sdArm[i]!) / 2;
+    return level + bat.gap[i]! * (batSpread / bat.sd[i]!) + arm.gap[i]! * (armSpread / (arm.sd[i] ?? 1));
+  };
+  const double = sigmoid(odds(DOUBLE));
+  const triple = sigmoid(odds(TRIPLE));
+  const single = Math.max(0.3, 1 - double - triple);
+  const parkHits = single * park.single + double * park.double + triple * park.triple;
   const glove = ((context.defense ?? AVERAGE_DEFENSE) - AVERAGE_DEFENSE) * 0.035;
-  const hit = clamp(sigmoid(mid('babip') + level * (bat.hit + against.hit) + tired.hit - glove - TALENT_OFFSET) * (0.5 + 0.5 * parkHits), 0.15, 0.45);
-
-  return { bb, so, hr, hit, double: rawDouble / parkHits, triple: rawTriple / parkHits };
+  const err = meeting ? meeting.err : (bat.err + arm.err) / 2;
+  return {
+    bb: clamp(sigmoid(odds(BB) + tired.bb), 0.005, 0.32),
+    hbp: clamp(sigmoid(odds(HBP)), 0.0005, 0.05),
+    so: clamp(sigmoid(odds(SO) + tired.so), 0.01, 0.58),
+    hr: clamp(sigmoid(odds(HR)) * tired.hr * park.hr, 0.0002, 0.15),
+    hit: clamp(sigmoid(odds(HIT) + tired.hit - glove) * (single + double + triple > 0 ? parkHits / (single + double + triple) : 1), 0.12, 0.48),
+    double: (double * park.double) / parkHits,
+    triple: (triple * park.triple) / parkHits,
+    error: err * Math.exp(-glove * 2),
+    doublePlay: (meeting ? meeting.dp : (bat.dp + arm.dp) / 2) / TODAY_DP,
+  };
 }
 
 /** Rough run value of one plate appearance (linear weights), used to rate and rank players. */
 export function runValue(r: MatchupRates): number {
-  const hits = Math.max(0, 1 - r.bb - r.so - r.hr) * r.hit;
-  const outs = 1 - r.bb - r.hr - hits;
-  return 0.32 * r.bb + 1.4 * r.hr + hits * (0.47 + 0.3 * r.double + 0.58 * r.triple) - 0.27 * outs;
+  const hits = Math.max(0, 1 - r.bb - r.hbp - r.so - r.hr) * r.hit;
+  const outs = 1 - r.bb - r.hbp - r.hr - hits;
+  return 0.32 * (r.bb + r.hbp) + 1.4 * r.hr + hits * (0.47 + 0.3 * r.double + 0.58 * r.triple) - 0.27 * outs;
 }
 
-/** Run value of facing this pitcher with an average modern bat. Lower is better. */
-export function pitcherRunValue(player: Player): number {
-  const e = pitcherEdge(player);
-  const m = ERAS.modern;
-  return runValue({
-    bb: sigmoid(logit(m.bb) + e.bb), so: sigmoid(logit(m.so) + e.so), hr: sigmoid(logit(m.hr) + e.hr),
-    hit: sigmoid(logit(m.babip) + e.hit), double: 0.22, triple: 0.025,
-  });
+/** How often he ran when he had the chance, and how often he made it. */
+export function stealing(player: Player): { tries: number; success: number } {
+  const cached = steals.get(player.id);
+  if (cached) return cached;
+  const b = player.batting!;
+  const [known, caught] = contexts[player.id]!.bat!.cs as [number, number];
+  // Being caught wasn't always recorded, so a thin record leans on the usual rate.
+  const success = (known + 14) / (known + caught + 20);
+  const timesOnFirst = b.h - b.d - b.t - b.hr + b.bb + b.hbp;
+  const result = { tries: clamp(b.sb / success / timesOnFirst, 0, 0.85), success: clamp(success, 0.45, 0.92) };
+  steals.set(player.id, result);
+  return result;
+}
+const steals = new Map<number, { tries: number; success: number }>();
+
+/** Pitches a starter can give you, from how deep he really went. */
+export function starterLimit(player: Player): number {
+  const p = player.pitching!;
+  if (p.gs < 20) return 85;
+  const perStart = (p.outs - (p.g - p.gs) * 4) / p.gs;
+  return Math.round(clamp(perStart * 5.3, 78, 135));
 }

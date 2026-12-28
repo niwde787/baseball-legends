@@ -134,7 +134,9 @@ export const useGame = create<State>()(
     }),
     {
       name: 'baseball-legends',
-      version: 1,
+      version: 2,
+      // Stats gained steals and hit batters in version 2, so older seasons can't continue. Your teams carry over.
+      migrate: (saved, version) => (version < 2 ? { mode: (saved as State).mode, teams: (saved as State).teams } : saved) as State,
       storage: createJSONStorage(() => safeStorage),
       partialize: ({ mode, teams, series, season, playoffs }) => ({ mode, teams, series, season, playoffs }),
       merge: (saved, current) => {

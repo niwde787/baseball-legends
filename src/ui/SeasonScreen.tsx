@@ -17,7 +17,7 @@ export function SeasonScreen() {
   const { season, playoffs, watchDay, simDays, startPlayoffs, quitSeason, setMode } = useGame();
   const [tab, setTab] = useState<Tab>('standings');
   const [quitting, setQuitting] = useState(false);
-  if (!season) return <div className="py-16 text-center"><h1 className="mb-4 text-3xl">No season under way</h1><button className="btn btn-gold" onClick={() => { setMode('season'); go('setup'); }}>Build a club</button></div>;
+  if (!season) return <div className="py-16 text-center"><h1 className="mb-4 text-3xl">No season under way</h1><button className="btn btn-main" onClick={() => { setMode('season'); go('setup'); }}>Build a club</button></div>;
 
   const over = isRegularSeasonOver(season);
   const fixture = userFixture(season);
@@ -29,7 +29,7 @@ export function SeasonScreen() {
     <div className="space-y-6">
       {playoffs ? (
         <SeriesView series={playoffs.series} kind="playoffs" title="The championship">
-          <button className="btn btn-gold" onClick={() => { setMode('season'); quitSeason(); go('setup'); }}>Start a new season</button>
+          <button className="btn btn-main" onClick={() => { setMode('season'); quitSeason(); go('setup'); }}>Start a new season</button>
         </SeriesView>
       ) : (
         <>
@@ -41,12 +41,12 @@ export function SeasonScreen() {
             </div>
           </div>
           {over ? (
-            <div className="flex flex-wrap gap-2"><button className="btn btn-gold text-lg" onClick={startPlayoffs}>Go to the championship</button></div>
+            <div className="flex flex-wrap gap-2"><button className="btn btn-main text-lg" onClick={startPlayoffs}>Go to the championship</button></div>
           ) : (
-            <div className="rounded-md bg-panel p-4 ring-1 ring-rail">
+            <div className="rounded-2xl glass p-4">
               <p className="mb-3 text-xl">Next: <strong>{fixture!.home === USER_TEAM ? 'home to' : 'away at'} the {rival!.name}</strong></p>
               <div className="flex flex-wrap gap-2">
-                <button className="btn btn-gold" onClick={watchDay}>Watch the game</button>
+                <button className="btn btn-main" onClick={watchDay}>Watch the game</button>
                 <button className="btn btn-line" onClick={() => simDays(1)}>Sim one day</button>
                 <button className="btn btn-line" onClick={() => simDays(10)}>Sim ten</button>
                 <button className="btn btn-line" onClick={() => simDays(SEASON_DAYS)}>Sim to the end</button>
@@ -67,7 +67,7 @@ export function SeasonScreen() {
       {!(playoffs && seriesWinner(playoffs.series) !== null) && <button className="btn text-dim underline underline-offset-4" onClick={() => setQuitting(true)}>End this season</button>}
       {quitting && (
         <Modal title="End this season?" onClose={() => setQuitting(false)}>
-          <div className="space-y-4 p-4"><p>Your {me.w}-{me.l} record and all the stats will be deleted. Your roster stays.</p><div className="flex gap-2"><button className="btn btn-gold" onClick={quitSeason}>End season</button><button className="btn btn-line" onClick={() => setQuitting(false)}>Keep playing</button></div></div>
+          <div className="space-y-4 p-4"><p>Your {me.w}-{me.l} record and all the stats will be deleted. Your roster stays.</p><div className="flex gap-2"><button className="btn btn-main" onClick={quitSeason}>End season</button><button className="btn btn-line" onClick={() => setQuitting(false)}>Keep playing</button></div></div>
         </Modal>
       )}
     </div>
@@ -107,10 +107,10 @@ function Awards({ season }: { season: Season }) {
         {DIVISIONS.flatMap((division) => { const a = awards(season, division); return (['hitters', 'pitchers'] as const).map((kind) => {
           const [first, ...others] = a[kind];
           return (
-            <div key={division + kind} className="stock rounded-sm p-3">
-              <h3 className="text-lg text-ink-dim">{division} {kind === 'hitters' ? 'MVP' : 'pitcher of the year'}</h3>
+            <div key={division + kind} className="glass rounded-sm p-3">
+              <h3 className="text-lg text-dim">{division} {kind === 'hitters' ? 'MVP' : 'pitcher of the year'}</h3>
               {first && <div className="mt-1 flex items-center gap-3"><Portrait player={getPlayer(first.playerId)} size={60} /><div><p className="num text-2xl leading-tight">{getPlayer(first.playerId).name}</p><p>{season.teams[first.team]!.name}. {detail(first, kind)}</p></div></div>}
-              {others.map((t, i) => <p key={t.playerId} className="mt-1 border-t border-ink/15 pt-1 text-base">{i + 2}. {getPlayer(t.playerId).name}, {season.teams[t.team]!.name}</p>)}
+              {others.map((t, i) => <p key={t.playerId} className="mt-1 border-t border-rail pt-1 text-base">{i + 2}. {getPlayer(t.playerId).name}, {season.teams[t.team]!.name}</p>)}
             </div>
           );
         }); })}
@@ -126,7 +126,7 @@ function MyTeam({ season }: { season: Season }) {
   const arms = mine.filter((t) => t.line.outs > 0).sort((a, b) => b.line.outs - a.line.outs);
   return (
     <div className="space-y-4">
-      <Table caption="Batting" head={['Batting', 'AVG', 'HR', 'RBI', 'R', '2B', '3B', 'BB', 'SO', 'OPS']} rows={bats.map(({ playerId, line: s }) => [getPlayer(playerId).name, formatRate(average(s)), s.hr, s.rbi, s.r, s.d, s.t, s.bb, s.so, formatRate(ops(s))])} />
+      <Table caption="Batting" head={['Batting', 'AVG', 'HR', 'RBI', 'R', '2B', '3B', 'BB', 'SO', 'SB', 'OPS']} rows={bats.map(({ playerId, line: s }) => [getPlayer(playerId).name, formatRate(average(s)), s.hr, s.rbi, s.r, s.d, s.t, s.bb, s.so, s.sb, formatRate(ops(s))])} />
       <Table caption="Pitching" head={['Pitching', 'W-L', 'ERA', 'IP', 'SO', 'WHIP', 'SV']} rows={arms.map(({ playerId, line: s }) => [getPlayer(playerId).name, `${s.w}-${s.l}`, formatEra(earnedRunAverage(s)), formatInnings(s.outs), s.pStrikeouts, formatEra(whip(s)), s.sv])} />
     </div>
   );

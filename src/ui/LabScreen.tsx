@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { auditChecks, emptyAudit, runAudit, type Audit } from '../engine/audit';
+import { checkHitter, checkPitcher, checkSeason, fillerTeam, hitters as allHitters, pitchers, type HitterCheck, type PitcherCheck, type SeasonCheck } from '../engine/accuracy';
+import { checkSeasons } from '../engine/data/history';
 import { getPlayer, players } from '../engine/data/players';
 import { emptyOdds, runOdds, type Odds } from '../engine/odds';
-import { projectAcrossEras } from '../engine/projection';
+import { ownSeason, projectAcrossEras } from '../engine/projection';
 import { createRng, randomSeed } from '../engine/rng';
-import { formatRate } from '../engine/stats';
+import { careerAverage, careerEra, careerOnBase, careerSlugging, formatRate } from '../engine/stats';
 import { isComplete } from '../engine/teams';
-import { ERAS } from '../engine/matchup';
 import { useGame } from '../store/game';
 import { Badge, Portrait } from './art';
 import { Tabs } from './bits';
 import { Table } from './BoxScore';
+import { career } from './PlayerPicker';
 import { go } from './route';
 
 type Tab = 'odds' | 'eras' | 'check';
@@ -41,7 +42,7 @@ export function LabScreen() {
   return (
     <div className="space-y-5">
       <h1 className="text-4xl">The lab</h1>
-      <Tabs label="Lab tools" value={tab} onChange={setTab} tabs={[{ id: 'odds', label: 'Matchup odds' }, { id: 'eras', label: 'Player across eras' }, { id: 'check', label: 'Realism check' }]} />
+      <Tabs label="Lab tools" value={tab} onChange={setTab} tabs={[{ id: 'odds', label: 'Matchup odds' }, { id: 'eras', label: 'Player across eras' }, { id: 'check', label: 'Against history' }]} />
       {tab === 'odds' ? <OddsTool /> : tab === 'eras' ? <ErasTool /> : <CheckTool />}
     </div>
   );
@@ -62,7 +63,7 @@ function OddsTool() {
       <p className="max-w-prose">Plays {teams[0].name} against {teams[1].name} {SERIES.toLocaleString()} times to see who’s really better. Home field swaps every time.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Tabs label="Length" value={length} onChange={setLength} tabs={[{ id: '7', label: 'Best of seven' }, { id: '1', label: 'Single game' }]} />
-        <button className="btn btn-gold" disabled={!ready || busy} onClick={run}>{busy ? 'Playing…' : 'Run the odds'}</button>
+        <button className="btn btn-main" disabled={!ready || busy} onClick={run}>{busy ? 'Playing…' : 'Run the odds'}</button>
         <button className="btn btn-line" onClick={() => go('setup')}>Change teams</button>
       </div>
       {!ready && <p>Both teams need a full roster first.</p>}
@@ -71,10 +72,10 @@ function OddsTool() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             {([0, 1] as const).map((i) => (
-              <div key={i} className="rounded-md bg-panel p-4 ring-1 ring-rail"><div className="flex items-center gap-2"><Badge name={teams[i].name} size={34} /><span className="num truncate text-xl">{teams[i].name}</span></div><p className="num mt-2 text-6xl leading-none">{Math.round(share(i) * 100)}%</p><p className="mt-1 text-dim">{(value.runs[i] / value.games).toFixed(1)} runs a game</p></div>
+              <div key={i} className="rounded-2xl glass p-4"><div className="flex items-center gap-2"><Badge name={teams[i].name} size={34} /><span className="num truncate text-xl">{teams[i].name}</span></div><p className="num mt-2 text-6xl leading-none">{i === 0 ? Math.round(share(0) * 100) : 100 - Math.round(share(0) * 100)}%</p><p className="mt-1 text-dim">{(value.runs[i] / value.games).toFixed(1)} runs a game</p></div>
             ))}
           </div>
-          <div className="flex h-4 overflow-hidden rounded-sm bg-chalk" role="img" aria-label={`${teams[0].name} ${Math.round(share(0) * 100)} percent, ${teams[1].name} ${Math.round(share(1) * 100)} percent`}><div className="bg-gold" style={{ width: `${share(0) * 100}%` }} /></div>
+          <div className="flex h-4 overflow-hidden rounded-sm bg-chalk" role="img" aria-label={`${teams[0].name} ${Math.round(share(0) * 100)} percent, ${teams[1].name} ${100 - Math.round(share(0) * 100)} percent`}><div className="bg-gold" style={{ width: `${share(0) * 100}%` }} /></div>
           {length === '7' && <p className="text-dim">{[4, 5, 6, 7].map((n) => `${Math.round(((value.lengths[n] ?? 0) / value.played) * 100)}% end in ${n}`).join(', ')}.</p>}
         </div>
       )}
@@ -82,37 +83,55 @@ function OddsTool() {
   );
 }
 
-const hitters = players.filter((p) => p.batting).toSorted((a, b) => a.name.localeCompare(b.name));
+const byName = players.filter((p) => p.batting).toSorted((a, b) => a.name.localeCompare(b.name));
 function ErasTool() {
   const [id, setId] = useState(() => players.find((p) => p.name === 'Babe Ruth')!.id);
   const player = getPlayer(id);
+  const b = player.batting!;
+  const scale = 650 / b.pa;
+  const own = ownSeason(player);
   const lines = projectAcrossEras(player);
   const n = Math.round;
+  const row = (label: string, l: typeof own) => [label, formatRate(l.avg), formatRate(l.obp), formatRate(l.slg), n(l.hr), n(l.d), n(l.t), n(l.bb), n(l.so)];
   return (
-    <div className="space-y-4">
-      <p className="max-w-prose">What a typical full season (650 trips to the plate) would look like if he’d played in each era, based on how far he stood above his own league.</p>
-      <div className="flex items-center gap-3"><Portrait player={player} size={56} /><select className="field max-w-sm text-lg font-semibold" aria-label="Hitter" value={id} onChange={(e) => setId(Number(e.target.value))}>{hitters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-      <Table caption={`${player.name} projected in each era`} head={['Era', 'AVG', 'HR', 'RBI', 'R', '2B', '3B', 'BB', 'SO', 'OPS']} highlight={(i) => lines[i]!.era === player.era}
-        rows={lines.map((l) => [l.label, formatRate(l.avg), n(l.hr), n(l.rbi), n(l.r), n(l.d), n(l.t), n(l.bb), n(l.so), formatRate(l.ops)])} />
-      <p className="text-dim">His own era, {ERAS[player.era].label}, is in gold.</p>
+    <div className="space-y-5">
+      <p className="max-w-prose text-dim">A typical full season (650 trips to the plate) in each era. He stands as far above each league as he did above his own, allowing for how much talent varied at the time.</p>
+      <div className="flex items-center gap-4"><Portrait player={player} size={60} /><div className="min-w-0 flex-1"><select className="field max-w-sm text-lg font-semibold" aria-label="Hitter" value={id} onChange={(e) => setId(Number(e.target.value))}>{byName.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><p className="mt-1 text-dim">{career(player)}</p></div></div>
+      <Table caption={`${player.name} in each era`} head={['', 'AVG', 'OBP', 'SLG', 'HR', '2B', '3B', 'BB', 'SO']} highlight={(i) => i === 0}
+        rows={[
+          ['What he really did', formatRate(careerAverage(b)), formatRate(careerOnBase(b)), formatRate(careerSlugging(b)), n(b.hr * scale), n(b.d * scale), n(b.t * scale), n(b.bb * scale), b.so === null ? 'not kept' : n(b.so * scale)],
+          row('Engine, his own years', own), ...lines.map((l) => row(l.label, l)),
+        ]} />
     </div>
   );
 }
 
-const GAMES = 5000;
+const NAMED = ['Babe Ruth', 'Ty Cobb', 'Ted Williams', 'Josh Gibson', 'Willie Mays', 'Roberto Clemente', 'Hank Aaron', 'Tony Gwynn', 'Barry Bonds', 'Aaron Judge'];
+const ARMS = ['Walter Johnson', 'Satchel Paige', 'Sandy Koufax', 'Bob Gibson', 'Tom Seaver', 'Roger Clemens', 'Greg Maddux', 'Pedro Martinez', 'Mariano Rivera', 'Clayton Kershaw'];
+type Checks = { done: number; seasons: SeasonCheck[]; bats: HitterCheck[]; arms: PitcherCheck[] };
+const JOBS = [...Object.keys(checkSeasons), ...NAMED, ...ARMS];
+
+/** Runs the engine against real seasons and real careers, one at a time. */
 function CheckTool() {
   const rng = useRef(createRng(randomSeed()));
-  const { value, busy, progress, run } = useWork<Audit>(emptyAudit, (a) => runAudit(a, 10, rng.current), (a) => a.games, GAMES);
-  const checks = value?.games ? auditChecks(value) : [];
-  const show = (x: number, c: (typeof checks)[number]) => (c.percent ? `${(x * 100).toFixed(c.digits)}%` : c.digits === 3 ? formatRate(x) : x.toFixed(c.digits));
-  const off = checks.filter((c) => c.value < c.low || c.value > c.high).length;
+  const step = (c: Checks): Checks => {
+    const job = JOBS[c.done]!;
+    const next = { ...c, done: c.done + 1 };
+    if (checkSeasons[job]) return { ...next, seasons: [...c.seasons, checkSeason(job, 700, rng.current)] };
+    const hitter = allHitters.find((p) => p.name === job && NAMED.includes(job));
+    if (hitter) return { ...next, bats: [...c.bats, checkHitter(hitter, 8000, rng.current, fillerTeam(rng.current, hitter.id))] };
+    const arm = pitchers.find((p) => p.name === job)!;
+    return { ...next, arms: [...c.arms, checkPitcher(arm, 700, rng.current, fillerTeam(rng.current, arm.id))] };
+  };
+  const { value, busy, progress, run } = useWork<Checks>(() => ({ done: 0, seasons: [], bats: [], arms: [] }), step, (c) => c.done, JOBS.length);
   return (
-    <div className="space-y-4">
-      <p className="max-w-prose">Plays {GAMES.toLocaleString()} games between random teams and compares the totals with what big-league seasons have looked like since 1990.</p>
-      <button className="btn btn-gold" disabled={busy} onClick={run}>{busy ? `${value!.games.toLocaleString()} games played…` : 'Run the check'}</button>
-      {busy && <Progress value={progress} label="Playing games" />}
-      {checks.length > 0 && <><p role="status">{busy ? 'Settling down as more games are played.' : off === 0 ? 'Everything lands in the big-league range.' : `${off} of ${checks.length} are outside the big-league range, in gold.`}</p>
-        <Table caption="Realism check" head={['Measure', 'Here', 'Big leagues']} rows={checks.map((c) => [c.label, show(c.value, c), `${show(c.low, c)} to ${show(c.high, c)}`])} highlight={(i) => checks[i]!.value < checks[i]!.low || checks[i]!.value > checks[i]!.high} /></>}
+    <div className="space-y-5">
+      <p className="max-w-prose text-dim">Replays real league seasons and real careers thousands of times, then puts the results next to what happened. Numbers move a little each time, the way luck does.</p>
+      <button className="btn btn-main" disabled={busy} onClick={run}>{busy ? 'Replaying history…' : 'Check it against history'}</button>
+      {busy && <Progress value={progress} label="Replaying history" />}
+      {value && value.seasons.length > 0 && <section><h2 className="mb-3 text-2xl">Runs per team per game</h2><Table caption="Runs per game, real and simulated" head={['Season', 'Real', 'Simulated']} rows={value.seasons.map((s) => [s.season, s.real.toFixed(2), s.simulated.toFixed(2)])} /></section>}
+      {value && value.bats.length > 0 && <section><h2 className="mb-3 text-2xl">Hitters</h2><Table caption="Hitters, real and simulated" head={['Average / on-base / slugging', 'Real career', 'Simulated']} rows={value.bats.map((x) => [x.player.name, ...[x.real, x.simulated].map((l) => [l.avg, l.obp, l.slg].map(formatRate).join(' / '))])} /></section>}
+      {value && value.arms.length > 0 && <section><h2 className="mb-3 text-2xl">Pitchers</h2><Table caption="Pitchers, real and simulated ERA" head={['ERA', 'Real career', 'Simulated']} rows={value.arms.map((x) => [x.player.name, careerEra(x.player.pitching!).toFixed(2), x.simulated.toFixed(2)])} /></section>}
     </div>
   );
 }

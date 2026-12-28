@@ -1,6 +1,6 @@
 # Baseball Legends
 
-Build a team from 281 players across baseball history and play it out: a single game, a best-of-seven, a 90-game season or a home run derby.
+A text-based baseball simulator. Build a team from 281 players across baseball history and play it out: a single game, a best-of-seven, a 90-game season or a home run derby. Results are built on the real statistical record, 1871 to 2025.
 
 ## Run it
 
@@ -16,7 +16,7 @@ npm run dev
 | `npm run build` | Builds the site into `dist/` |
 | `npm run build:single` | Packs the whole game into one HTML file in `dist-single/` |
 | `npm test` | Runs the tests |
-| `npm run balance` | Prints how realistic and how fair the engine is |
+| `npm run accuracy` | Replays real seasons and careers and compares them with history |
 | `npm run fetch-art` | Copies your player, team and park pictures into the project |
 
 There are no API keys, no server and no paid services. Teams and seasons are saved in the browser.
@@ -28,18 +28,34 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
 ## How it's laid out
 
 - `src/engine/` is the simulation. It knows nothing about the screen, so it can be tested and reused on its own.
-  - `matchup.ts` turns a batter, a pitcher and a park into probabilities. **Era baselines and balance settings are at the top.**
-  - `game.ts` plays one game: baserunning, pitching changes, decisions.
-  - `pitches.ts` plays out the count for each plate appearance.
+  - `matchup.ts` turns a batter, a pitcher and a park into probabilities.
+  - `game.ts` plays one game: baserunning, steals, errors, pitching changes, decisions.
+  - `accuracy.ts` replays real seasons and careers to check the engine.
   - `series.ts`, `season.ts`, `derby.ts`, `odds.ts` and `projection.ts` build on those.
-  - `data/` holds players, parks and team names.
+  - `data/players.ts` and `data/history.ts` are generated from the historical record. `data/stadiums.ts` and `data/teams.ts` are yours to edit.
 - `src/store/` is saved state and what each button does.
-- `src/ui/` is the screens.
-- `tests/` covers the rules of baseball, the bookkeeping, realism and era balance.
+- `src/ui/` is the screens. `ball.ts` is the three.js scene behind them. Remove `<Backdrop>` from `App.tsx` and everything else still works.
+- `tests/` covers the rules of baseball, the bookkeeping and historical accuracy.
+
+## How the history works
+
+Each player is measured against the average player in the exact leagues and years he played, weighted by playing time. When two players meet, each brings the edge he really had. If they're from different times, the edge is converted by how widely talent was spread in each: standing far above the league was more common in 1920 than it is now.
+
+Known limits: Negro League statistics are the recorded games only, and batter strikeouts there mostly weren't kept, so those hitters are given a league-average strikeout rate. Fielding and speed ratings are the game's own, not from the record. Steals come from real totals. Handedness, weather and injuries aren't modeled.
 
 Every game has a seed. The same teams with the same seed always play the same game.
 
-## Changing things
+## Updating the numbers
 
-- **Add a player:** add a line to `src/engine/data/players.ts` with a new `id`. Ratings update by themselves.
-- **Tune the engine:** edit `matchup.ts`, then run `npm run balance` and `npm test`. The tests fail if results drift outside big-league ranges.
+`scripts/build_history.py` regenerates the data when a new season is added to the Lahman database:
+
+```
+git clone https://github.com/cdalzell/Lahman
+pip install pyreadr pandas numpy
+python scripts/build_history.py Lahman/data src/engine/data scripts/history
+npm run accuracy && npm test
+```
+
+## Credits
+
+Player and league statistics: [Lahman Baseball Database](https://sabr.org/lahman-database/), 1871 to 2025, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Totals and league averages were computed from it for this game. Anything you publish that includes `data/players.ts` or `data/history.ts` needs to keep this credit and share that data under the same license.

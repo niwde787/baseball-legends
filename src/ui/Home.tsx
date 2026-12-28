@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { players } from '../engine/data/players';
 import { simulateGame } from '../engine/game';
 import { createRng } from '../engine/rng';
 import { isRegularSeasonOver, USER_TEAM } from '../engine/season';
 import { seriesWinner, seriesWins } from '../engine/series';
 import { emptyTeam, fillTeam, PRESETS } from '../engine/teams';
 import { useGame, type Mode } from '../store/game';
-import logo from './logo.webp';
 import { go } from './route';
 import { boardAt, Scoreboard } from './Scoreboard';
 
@@ -16,32 +16,28 @@ export function Home() {
   const openSeries = series && seriesWinner(series) === null;
   const openSeason = season && !(playoffs && seriesWinner(playoffs.series) !== null);
   return (
-    <div className="space-y-8">
-      <section className="grid items-center gap-5 md:grid-cols-[auto_1fr] md:gap-10">
-        <img src={logo} alt="Baseball Legends" width="560" height="640" className="mx-auto h-52 w-auto md:h-80" />
-        <div className="space-y-4">
-          <h1 className="text-center text-4xl sm:text-5xl md:text-left">Put any two teams from any era on the same field</h1>
-          <Exhibition />
+    <div>
+      <section className="flex min-h-[62svh] flex-col justify-end pb-8 sm:min-h-[64svh] sm:justify-center">
+        <h1 className="max-w-[11ch] text-[clamp(2.9rem,10.5vw,6.2rem)] [text-shadow:0_2px_28px_rgb(8_15_32/0.75)]">Every era. One field.</h1>
+        <p className="mt-5 max-w-[34ch] text-lg text-dim sm:text-xl">Play out games between {players.length} players from 1890 to today, built on what they really did.</p>
+        <div className="mt-7 flex flex-wrap gap-2.5">
+          <button className="btn btn-main px-7 text-lg" onClick={() => start('game')}>Play a game</button>
+          {openSeason && <button className="btn btn-line" onClick={() => go('season')}>Back to your season, {season.records[USER_TEAM]!.w}-{season.records[USER_TEAM]!.l}{isRegularSeasonOver(season) ? '' : `, day ${season.day}`}</button>}
+          {openSeries && wins && <button className="btn btn-line" onClick={() => go('series')}>Back to your series, {wins[0]}-{wins[1]}</button>}
         </div>
       </section>
 
-      {(openSeries || openSeason) && (
-        <section aria-label="Pick up where you left off" className="grid gap-2 sm:grid-cols-2">
-          {openSeason && <button className="btn btn-gold justify-between! py-3 text-left text-lg" onClick={() => go('season')}><span>Back to your season</span><span className="num">{season.records[USER_TEAM]!.w}-{season.records[USER_TEAM]!.l}{isRegularSeasonOver(season) ? '' : `, day ${season.day}`}</span></button>}
-          {openSeries && wins && <button className="btn btn-gold justify-between! py-3 text-left text-lg" onClick={() => go('series')}><span>Back to your series</span><span className="num">{wins[0]}-{wins[1]}</span></button>}
-        </section>
-      )}
+      <Exhibition />
 
-      <nav aria-label="Ways to play">
-        <ul className="divide-y divide-rail border-y border-rail">
+      <nav aria-label="Ways to play" className="mt-4">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {([
-            ['Single game', 'Pick two teams and watch it play by play', () => start('game')],
-            ['Best of seven', 'Two teams, two ballparks, first to four', () => start('series')],
-            ['Season', 'Take one club through 90 games and a championship', () => start('season')],
-            ['Home run derby', 'Eight sluggers, one bracket', () => go('derby')],
-            ['The lab', 'Series odds, players across eras, and a realism check', () => go('lab')],
+            ['Best of seven', 'Two teams, two ballparks, first to four wins.', () => start('series')],
+            ['Season', 'Take one club through 90 games and a championship.', () => start('season')],
+            ['Home run derby', 'Eight sluggers and one bracket.', () => go('derby')],
+            ['The lab', 'Matchup odds, players in other eras, and how the engine compares with history.', () => go('lab')],
           ] as const).map(([title, text, action]) => (
-            <li key={title}><button className="group w-full py-3.5 text-left sm:flex sm:items-baseline sm:gap-6" onClick={action}><span className="num block text-3xl group-hover:text-gold sm:w-64">{title}</span><span className="text-lg text-dim">{text}</span></button></li>
+            <li key={title}><button className="glass flex h-full w-full flex-col justify-between gap-6 rounded-2xl p-5 text-left transition-colors hover:bg-[#1b2b52]" onClick={action}><span className="text-2xl leading-none font-extrabold tracking-tight">{title}</span><span className="text-dim">{text}</span></button></li>
           ))}
         </ul>
       </nav>

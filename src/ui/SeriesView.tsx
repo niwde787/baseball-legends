@@ -11,10 +11,10 @@ import { go } from './route';
 
 export function SeriesScreen() {
   const { series, startSeries } = useGame();
-  if (!series) return <div className="py-16 text-center"><h1 className="mb-4 text-3xl">No series under way</h1><button className="btn btn-gold" onClick={() => go('setup')}>Set one up</button></div>;
+  if (!series) return <div className="py-16 text-center"><h1 className="mb-4 text-3xl">No series under way</h1><button className="btn btn-main" onClick={() => go('setup')}>Set one up</button></div>;
   return (
     <SeriesView series={series} kind="series" title="Best of seven">
-      <button className="btn btn-gold" onClick={startSeries}>Run it back</button>
+      <button className="btn btn-main" onClick={startSeries}>Run it back</button>
       <button className="btn btn-line" onClick={() => go('setup')}>Change teams</button>
     </SeriesView>
   );
@@ -38,7 +38,7 @@ export function SeriesView({ series, kind, title, children }: { series: Series; 
       <h1 className="text-4xl" role="status">{status}</h1>
       <div className="grid grid-cols-2 gap-3">
         {([0, 1] as const).map((i) => (
-          <div key={i} className={`rounded-md bg-panel p-3 ring-1 sm:p-4 ${winner === i ? 'ring-2 ring-gold' : 'ring-rail'}`}>
+          <div key={i} className={`rounded-2xl glass p-3 ring-1 sm:p-4 ${winner === i ? 'ring-2 ring-gold' : 'ring-rail'}`}>
             <div className="flex items-center gap-2 sm:gap-3"><Badge name={series.teams[i].name} size={42} /><span className="num min-w-0 truncate text-2xl">{series.teams[i].name}</span></div>
             <div className="mt-3 flex gap-1.5" role="img" aria-label={`${wins[i]} ${wins[i] === 1 ? 'win' : 'wins'}`}>{[0, 1, 2, 3].map((n) => <span key={n} className={`h-3 flex-1 rounded-[2px] ${n < wins[i] ? 'bg-gold' : 'bg-plate'}`} />)}</div>
           </div>
@@ -47,7 +47,7 @@ export function SeriesView({ series, kind, title, children }: { series: Series; 
 
       {winner === null ? (
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-gold" onClick={() => advance(kind, 'watch')}>Watch game {next}</button>
+          <button className="btn btn-main" onClick={() => advance(kind, 'watch')}>Watch game {next}</button>
           <button className="btn btn-line" onClick={() => advance(kind, 'sim')}>Sim game {next}</button>
           <button className="btn btn-line" onClick={() => advance(kind, 'rest')}>Sim the rest</button>
         </div>
@@ -60,7 +60,7 @@ export function SeriesView({ series, kind, title, children }: { series: Series; 
 
       <section aria-label="Games">
         <h2 className="mb-2 text-2xl">Games</h2>
-        <ol className="divide-y divide-rail overflow-hidden rounded-md bg-plate/60">
+        <ol className="divide-y divide-rail overflow-hidden rounded-2xl glass">
           {Array.from({ length: winner === null ? series.length : series.games.length }, (_, i) => {
             const game = series.games[i];
             const host = homeTeam(i, series.length);

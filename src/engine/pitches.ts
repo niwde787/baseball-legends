@@ -13,11 +13,12 @@ const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(
 export function throwPitches(batter: Player, pitcher: Player, result: PitchResult, rng: Rng, bat: StatLine, arm: StatLine): number {
   const b = batterEdge(batter);
   const p = pitcherEdge(pitcher);
-  const zone = clamp(0.49 - 0.06 * p.bb, 0.36, 0.6);
-  const swingOut = clamp(0.27 - 0.08 * b.bb, 0.15, 0.45);
-  const swingIn = clamp(0.65 + 0.02 * b.so, 0.55, 0.8);
-  const contactOut = clamp(0.6 - 0.1 * (b.so + p.so), 0.35, 0.88);
-  const contactIn = clamp(0.84 - 0.05 * (b.so + p.so), 0.68, 0.97);
+  const [bWalk, bWhiff, pWalk, pWhiff] = [b.gap[0]!, b.gap[2]!, p.gap[0]!, p.gap[2]!];
+  const zone = clamp(0.49 - 0.06 * pWalk, 0.36, 0.6);
+  const swingOut = clamp(0.27 - 0.08 * bWalk, 0.15, 0.45);
+  const swingIn = clamp(0.65 + 0.02 * bWhiff, 0.55, 0.8);
+  const contactOut = clamp(0.6 - 0.1 * (bWhiff + pWhiff), 0.35, 0.88);
+  const contactIn = clamp(0.84 - 0.05 * (bWhiff + pWhiff), 0.68, 0.97);
 
   for (let attempt = 0; ; attempt++) {
     let balls = 0;

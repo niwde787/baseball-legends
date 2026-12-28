@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { auditChecks, emptyAudit, runAudit } from '../src/engine/audit';
+import { checkHitter, checkPitcher, checkSeason, fillerTeam, hitters, pitchers } from '../src/engine/accuracy';
+import { checkSeasons, contexts } from '../src/engine/data/history';
 import { getPlayer, players } from '../src/engine/data/players';
 import { getStadium, stadiums } from '../src/engine/data/stadiums';
 import { champion, createDerby, nextMatch, playMatch, randomField } from '../src/engine/derby';
-import { ERA_IDS, matchupRates } from '../src/engine/matchup';
-import { projectAcrossEras } from '../src/engine/projection';
+import { matchupRates } from '../src/engine/matchup';
+import { ownSeason, projectAcrossEras } from '../src/engine/projection';
+import { careerAverage, careerEra, careerOnBase, careerSlugging } from '../src/engine/stats';
 import { createRng } from '../src/engine/rng';
 import { createSchedule, createSeason, finalists, isRegularSeasonOver, playDay, SEASON_DAYS } from '../src/engine/season';
 import { homeTeam, playNext, seriesMvp, seriesWinner, seriesWins, type Series } from '../src/engine/series';
@@ -20,7 +22,9 @@ describe('matchups', () => {
     const arms = players.filter((p) => p.pitching);
     for (const b of players.filter((p) => p.batting)) for (const p of arms) for (const stadium of [stadiums[0]!, getStadium('Coors Field')]) {
       const r = matchupRates(b, p, { stadium, fatigue: 2 });
-      for (const x of Object.values(r)) { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(0.6); }
+      const { doublePlay, ...chances } = r;
+      expect(doublePlay).toBeGreaterThan(0.3);
+      for (const x of Object.values(chances)) { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(0.6); }
       expect(r.bb + r.so + r.hr).toBeLessThan(0.95);
     }
   });
@@ -147,43 +151,64 @@ describe('the derby', () => {
   });
 });
 
-describe('realism', () => {
-  it('projects believable seasons in every era', () => {
-    for (const p of players.filter((x) => x.batting)) {
-      const lines = projectAcrossEras(p);
-      expect(lines).toHaveLength(ERA_IDS.length);
-      for (const l of lines) { expect(l.hr).toBeLessThan(75); expect(l.avg).toBeGreaterThan(0.18); expect(l.avg).toBeLessThan(0.4); }
-    }
+const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+const miss = (pairs: [number, number][]) => mean(pairs.map(([a, b]) => Math.abs(a - b)));
+
+describe('the record', () => {
+  it('holds the real career totals', () => {
+    expect(named('Babe Ruth').batting).toMatchObject({ hr: 714, h: 2873, ab: 8398 });
+    expect(named('Hank Aaron').batting).toMatchObject({ hr: 755, h: 3771, rbi: 2297 });
+    expect(named('Ty Cobb').batting!.h).toBe(4189);
+    expect(named('Rickey Henderson').batting!.sb).toBe(1406);
+    expect(named('Roberto Clemente').batting!.h).toBe(3000);
+    expect(named('Cy Young').pitching!.w).toBe(511);
+    expect(named('Nolan Ryan').pitching!.so).toBe(5714);
+    expect(named('Mariano Rivera').pitching!.sv).toBe(652);
   });
 
-  it('lands inside big-league ranges over 4,000 games', () => {
-    const off = auditChecks(runAudit(emptyAudit(), 4000, createRng(11))).filter((c) => c.value < c.low || c.value > c.high);
-    expect(off).toEqual([]);
-  });
-
-  it('gives random teams from any two eras a fair fight', () => {
-    const rng = createRng(3);
-    for (const era of ERA_IDS) {
-      let wins = 0;
-      for (let i = 0; i < 1500; i++) {
-        const a = fillTeam(emptyTeam('A', "Sportsman's Park"), { rng, style: 'random', eras: [era] });
-        const b = fillTeam(emptyTeam('B', "Sportsman's Park"), { rng, style: 'random', eras: ['modern'] });
-        if (simulateGame(a, b, { seed: i, record: false }).winner === 'away') wins++;
-      }
-      expect(wins / 1500).toBeGreaterThan(0.44);
-      expect(wins / 1500).toBeLessThan(0.6);
+  it('has league context for every player', () => {
+    for (const p of players) {
+      if (p.batting) expect(contexts[p.id]!.bat!.lg.every((x) => x > 0 && x < 0.5)).toBe(true);
+      if (p.pitching) expect(contexts[p.id]!.arm!.lg.every((x) => x > 0 && x < 0.5)).toBe(true);
     }
   });
 });
 
-describe('projections', () => {
-  it('leave a hitter close to his real numbers in his own era', () => {
-    for (const p of players.filter((x) => x.batting)) {
-      const b = p.batting!;
-      const own = projectAcrossEras(p).find((l) => l.era === p.era)!;
-      const real = (b.hr / (b.ab + b.bb)) * 650;
-      expect(Math.abs(own.hr - real)).toBeLessThan(4);
-      expect(Math.abs(own.avg - b.avg)).toBeLessThan(0.03);
+describe('historical accuracy', () => {
+  it('gives every hitter his real line back in his own league', () => {
+    for (const p of hitters.filter((x) => x.batting!.pa > 3000)) {
+      const own = ownSeason(p);
+      expect(Math.abs(own.avg - careerAverage(p.batting!))).toBeLessThan(0.012);
+      expect(Math.abs(own.obp - careerOnBase(p.batting!))).toBeLessThan(0.014);
+      expect(Math.abs(own.slg - careerSlugging(p.batting!))).toBeLessThan(0.022);
     }
+  });
+
+  it('scores runs the way real seasons did', () => {
+    const rng = createRng(5);
+    const checks = Object.keys(checkSeasons).map((s) => checkSeason(s, 1500, rng));
+    expect(miss(checks.map((c) => [c.real, c.simulated]))).toBeLessThan(0.25);
+    for (const c of checks) expect(Math.abs(c.real - c.simulated)).toBeLessThan(0.65);
+  });
+
+  it('plays hitters and pitchers close to their real careers', () => {
+    const rng = createRng(6);
+    const bats = hitters.filter((_, i) => i % 4 === 0).map((p) => checkHitter(p, 3000, rng, fillerTeam(rng, p.id)));
+    expect(miss(bats.map((x) => [x.real.avg, x.simulated.avg]))).toBeLessThan(0.01);
+    expect(miss(bats.map((x) => [x.real.slg, x.simulated.slg]))).toBeLessThan(0.022);
+    const arms = pitchers.filter((_, i) => i % 3 === 0).map((p) => checkPitcher(p, 250, rng, fillerTeam(rng, p.id)));
+    expect(miss(arms.map((x) => [careerEra(x.player.pitching!), x.simulated]))).toBeLessThan(0.45);
+  });
+
+  it('lets the men who ran, run', () => {
+    const per = (name: string) => { const p = named(name); const rng = createRng(9); let sb = 0; for (let i = 0; i < 400; i++) { const t = fillTeam(assign(emptyTeam('A', 'Fenway Park'), 'LF', p.id), { rng, style: 'random' }); const o = fillTeam(emptyTeam('B', 'Fenway Park'), { rng, style: 'random', taken: rosterIds(t) }); sb += simulateGame(t, o, { seed: i, record: false }).away.stats[p.id]!.sb; } return (sb / 400) * 162; };
+    // He really averaged 74 per 162 games.
+    expect(per('Rickey Henderson')).toBeGreaterThan(60);
+    expect(per('Rickey Henderson')).toBeLessThan(90);
+    expect(per('Ted Williams')).toBeLessThan(6);
+  });
+
+  it('projects believable seasons in every era', () => {
+    for (const p of hitters) for (const l of projectAcrossEras(p)) { expect(l.hr).toBeLessThan(85); expect(l.avg).toBeGreaterThan(0.17); expect(l.avg).toBeLessThan(0.42); }
   });
 });

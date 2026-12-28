@@ -52,14 +52,14 @@ export function Setup() {
           </div>
         ))}
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/85 backdrop-blur-xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <p className="text-base leading-tight text-dim" role="status">
             {waiting.length === 0
               ? mode === 'series' ? `${teams[0].name} host games 1, 2, 6 and 7.` : solo ? 'Nine rivals, 90 games, then a championship.' : `At ${teams[1].stadium}.`
               : waiting.map((t) => `${t.name || 'Unnamed team'}: ${teamProblems(t).join(' and ')} to go.`).join(' ')}
           </p>
-          <button className="btn btn-gold min-w-36 shrink-0 text-lg" disabled={waiting.length > 0} onClick={start}>{COPY[mode].action}</button>
+          <button className="btn btn-main min-w-36 shrink-0 text-lg" disabled={waiting.length > 0} onClick={start}>{COPY[mode].action}</button>
         </div>
       </div>
     </div>
@@ -82,7 +82,7 @@ function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: s
   const rate = useCallback((p: Player) => (arm ? pitchingRating(p.id) : battingRating(p.id)), [arm]);
 
   return (
-    <section aria-label={role} className="rounded-md bg-panel p-3 ring-1 ring-rail sm:p-4">
+    <section aria-label={role} className="rounded-2xl glass p-3 sm:p-4">
       <div className="flex items-center gap-3">
         <Badge name={team.name} size={52} />
         <label className="min-w-0 flex-1">
@@ -95,10 +95,10 @@ function TeamPanel({ team, role, taken: rival, onChange }: { team: Team; role: s
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Quick teams">
-        {PRESETS.map((p) => <button key={p.id} className="chip" onClick={() => fill(blank, 'best', p.eras)}>{p.label}</button>)}
-        <button className="chip" onClick={() => fill(blank, 'random')}>Random</button>
-        {open > 0 && open < 21 && <button className="chip bg-gold text-navy" onClick={() => fill(team, 'best')}>Fill {open} empty {open === 1 ? 'spot' : 'spots'}</button>}
-        {open < 21 && <button className="chip" onClick={() => onChange(blank)}>Clear</button>}
+        {PRESETS.map((p) => <button key={p.id} className="btn btn-line min-h-10 px-3.5" onClick={() => fill(blank, 'best', p.eras)}>{p.label}</button>)}
+        <button className="btn btn-line min-h-10 px-3.5" onClick={() => fill(blank, 'random')}>Random</button>
+        {open > 0 && open < 21 && <button className="btn min-h-10 bg-gold px-3.5 text-navy" onClick={() => fill(team, 'best')}>Fill {open} empty {open === 1 ? 'spot' : 'spots'}</button>}
+        {open < 21 && <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(blank)}>Clear</button>}
       </div>
 
       <SlotGroup title="Lineup" slots={FIELD_SLOTS} team={team} onOpen={setSlot} onRemove={(s) => onChange(remove(team, s))} />
@@ -118,7 +118,7 @@ function SlotGroup({ title, slots, team, onOpen, onRemove }: { title: string; sl
   return (
     <>
       <h2 className="mt-5 mb-2 text-xl">{title}</h2>
-      <ul className="divide-y divide-rail overflow-hidden rounded-sm bg-plate/60">
+      <ul className="divide-y divide-rail overflow-hidden rounded-xl bg-plate/70">
         {slots.map((slot) => {
           const id = team.roster[slot];
           const player = id === undefined ? null : getPlayer(id);
@@ -158,11 +158,11 @@ function BattingOrder({ team, onChange }: { team: Team; onChange: (order: number
     <>
       <div className="mt-5 mb-2 flex items-center justify-between gap-2">
         <h2 className="text-xl">Batting order</h2>
-        {team.order.length === 9 && <button className="chip" onClick={() => onChange(suggestOrder(team))}>Suggest an order</button>}
+        {team.order.length === 9 && <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(suggestOrder(team))}>Suggest an order</button>}
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
         <SortableContext items={team.order} strategy={verticalListSortingStrategy}>
-          <ol className="divide-y divide-rail overflow-hidden rounded-sm bg-plate/60">
+          <ol className="divide-y divide-rail overflow-hidden rounded-xl bg-plate/70">
             {team.order.map((id, i) => <Batter key={id} id={id} index={i} last={i === team.order.length - 1} move={move} />)}
           </ol>
         </SortableContext>

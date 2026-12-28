@@ -1,21 +1,21 @@
 import { Search } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { players } from '../engine/data/players';
-import { ERA_IDS, ERAS } from '../engine/matchup';
-import { formatRate } from '../engine/stats';
+import { ERA_IDS, ERA_LABELS } from '../engine/matchup';
+import { careerAverage, careerEra, careerOnBase, careerSlugging, formatRate } from '../engine/stats';
 import type { EraId, Player, Status } from '../engine/types';
-import { ERA_COLORS, Portrait } from './art';
+import { Portrait } from './art';
 import { Modal } from './bits';
 
 type Side = 'bat' | 'arm';
 interface Sort { id: string; label: string; value: (p: Player) => number }
 const SORTS: Record<Side, readonly Sort[]> = {
   bat: [
-    { id: 'rating', label: 'Rating', value: () => 0 }, { id: 'avg', label: 'Average', value: (p) => p.batting!.avg },
-    { id: 'hr', label: 'Home runs', value: (p) => p.batting!.hr }, { id: 'speed', label: 'Speed', value: (p) => p.speed ?? 0 }, { id: 'glove', label: 'Fielding', value: (p) => p.defense ?? 0 },
+    { id: 'rating', label: 'Rating', value: () => 0 }, { id: 'avg', label: 'Average', value: (p) => careerAverage(p.batting!) },
+    { id: 'hr', label: 'Home runs', value: (p) => p.batting!.hr }, { id: 'sb', label: 'Steals', value: (p) => p.batting!.sb }, { id: 'glove', label: 'Fielding', value: (p) => p.defense ?? 0 },
   ],
   arm: [
-    { id: 'rating', label: 'Rating', value: () => 0 }, { id: 'era', label: 'ERA', value: (p) => -p.pitching!.era }, { id: 'so', label: 'Strikeouts', value: (p) => p.pitching!.so },
+    { id: 'rating', label: 'Rating', value: () => 0 }, { id: 'era', label: 'ERA', value: (p) => -careerEra(p.pitching!) }, { id: 'so', label: 'Strikeouts', value: (p) => p.pitching!.so },
     { id: 'w', label: 'Wins', value: (p) => p.pitching!.w }, { id: 'sv', label: 'Saves', value: (p) => p.pitching!.sv },
   ],
 };
@@ -54,7 +54,7 @@ export function PlayerPicker({ title, side, rating, allowed, onPick, onClose }: 
         </label>
         <div className="grid grid-cols-3 gap-2 sm:col-span-3">
           <select aria-label="Era" className="field" value={era} onChange={(e) => setEra(e.target.value as EraId | '')}>
-            <option value="">Any era</option>{ERA_IDS.map((id) => <option key={id} value={id}>{ERAS[id].label}</option>)}
+            <option value="">Any era</option>{ERA_IDS.map((id) => <option key={id} value={id}>{ERA_LABELS[id]}</option>)}
           </select>
           <select aria-label="Status" className="field" value={status} onChange={(e) => setStatus(e.target.value as Status | '')}>
             <option value="">Everyone</option><option>Hall of Famer</option><option>Legend</option><option>Active</option>
@@ -66,12 +66,13 @@ export function PlayerPicker({ title, side, rating, allowed, onPick, onClose }: 
       </div>
       <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-3">
         {list.map((p) => (
-          <li key={p.id} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }}>
-            <button onClick={() => onPick(p)} className="stock flex w-full items-center gap-3 rounded-sm py-2 pr-3 pl-2 text-left hover:bg-white" style={{ borderLeft: `6px solid ${ERA_COLORS[p.era]}` }}>
+          <li key={p.id} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' }}>
+            <button onClick={() => onPick(p)} className="glass flex w-full items-center gap-3 rounded-xl p-2.5 pr-4 text-left hover:bg-chalk/10">
               <Portrait player={p} size={46} />
               <span className="min-w-0 flex-1">
-                <span className="num block truncate text-xl leading-tight">{p.name}</span>
-                <span className="block truncate text-base text-ink-dim">{playerFacts(p, side)}</span>
+                <span className="num block truncate text-lg leading-tight">{p.name}</span>
+                <span className="block truncate text-sm text-dim">{career(p)}</span>
+                <span className="block truncate text-[0.95rem]">{playerFacts(p, side)}</span>
               </span>
               <span className="num text-3xl" aria-label={`Rated ${rating(p)}`}>{rating(p)}</span>
             </button>
@@ -83,11 +84,15 @@ export function PlayerPicker({ title, side, rating, allowed, onPick, onClose }: 
   );
 }
 
+export const career = (p: Player) => `${p.years[0]} to ${p.status === 'Active' ? 'now' : p.years[1]}, ${p.team}`;
+/** Career average, on-base and slugging, the way a stat line is usually written. */
+export const slash = (p: Player) => [careerAverage, careerOnBase, careerSlugging].map((f) => formatRate(f(p.batting!))).join(' / ');
+
 export function playerFacts(p: Player, side: Side): string {
   if (side === 'arm') {
     const s = p.pitching!;
-    return `${s.era.toFixed(2)} ERA, ${s.so.toLocaleString()} K, ${s.sv >= 100 ? `${s.sv} SV` : `${s.w} W`}`;
+    return `${careerEra(s).toFixed(2)} ERA, ${s.so.toLocaleString()} K, ${s.sv >= 100 ? `${s.sv} SV` : `${s.w} W`}`;
   }
   const s = p.batting!;
-  return `${formatRate(s.avg)}, ${s.hr} HR, ${s.rbi.toLocaleString()} RBI`;
+  return `${slash(p)}, ${s.hr} HR`;
 }

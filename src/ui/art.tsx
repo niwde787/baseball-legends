@@ -16,7 +16,7 @@ function Picture({ path, alt, className, fallback }: { path: string; alt: string
 }
 
 export const ERA_COLORS: Record<EraId, string> = {
-  dead: '#6d5a45', '30s': '#8c4a2f', '50s': '#1d5f8a', '70s': '#b0641b', '80s': '#a13a52', '90s': '#2c6e63', modern: '#2b3f78',
+  dead: '#8a6f4d', '30s': '#b4552f', '50s': '#2c7fb8', '70s': '#c9791c', '80s': '#c23a63', '90s': '#249079', modern: '#4a66d8',
 };
 
 const initials = (name: string) => {
@@ -27,7 +27,7 @@ const initials = (name: string) => {
 export function Portrait({ player, size = 44 }: { player: Player; size?: number }) {
   const style = { width: size, height: size };
   const drawn = (
-    <span aria-hidden style={{ ...style, background: ERA_COLORS[player.era], fontSize: size * 0.42 }} className="num grid shrink-0 place-items-center rounded-full text-white">
+    <span aria-hidden style={{ ...style, background: `linear-gradient(145deg, color-mix(in oklab, ${ERA_COLORS[player.era]} 88%, white), color-mix(in oklab, ${ERA_COLORS[player.era]} 72%, black))`, fontSize: size * 0.38 }} className="num grid shrink-0 place-items-center rounded-full text-white">
       {initials(player.name)}
     </span>
   );
@@ -52,8 +52,9 @@ export function Badge({ name, size = 40 }: { name: string; size?: number }) {
   const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   const drawn = (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden className="block">
-      <path d="M3 5h34v17c0 8-9 13-17 16C12 35 3 30 3 22Z" fill={main} stroke={trim} strokeWidth="2.5" />
-      <text x="20" y={letters.length > 1 ? 25.5 : 27} textAnchor="middle" fill={trim} fontFamily="Rokkitt Variable, Georgia, serif" fontWeight="800" fontSize={letters.length > 1 ? 17 : 22}>{letters}</text>
+      <rect width="40" height="40" rx="10" fill={main} />
+      <path d="M0 30L40 14V30a10 10 0 0 1-10 10H10A10 10 0 0 1 0 30Z" fill="#000" opacity=".2" />
+      <text x="20" y="27.5" textAnchor="middle" fill={trim} fontFamily="Archivo Variable, system-ui, sans-serif" fontWeight="800" fontSize={letters.length > 1 ? 17 : 21}>{letters}</text>
     </svg>
   );
   return (
