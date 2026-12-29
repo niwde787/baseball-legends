@@ -42,7 +42,7 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
 - `src/ui/sound/` is the crowd and field noise. `cues.ts` decides what each play sounds like, and `scripts/make_sounds.py` made every sound from scratch, so there's nothing to license.
 - `src/store/` is saved state and what each button does.
 - `src/ui/` is the screens. `stadium.ts` is the three.js night stadium behind them: it plays with the logo on the front page and dims behind the game. Remove `<Backdrop>` from `App.tsx` and everything else still works.
-- To put film behind the front page instead, run `python scripts/make_hero.py <video>`. Only use footage you have a license for, since this repository and the site are public.
+- The film on the front page is in `src/ui/hero`, cut by `scripts/make_hero.py` from three [Mixkit](https://mixkit.co/license/#videoFree) clips under the Stock Video Free License. Delete that folder and the drawn stadium plays instead. Only swap in footage you have a license for, since this repository and the site are public.
 - `tests/` covers the rules of baseball, the bookkeeping and historical accuracy.
 
 ## How the history works

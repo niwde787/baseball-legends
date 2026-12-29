@@ -80,7 +80,7 @@ function HeroLogo() {
     return () => { clearTimeout(late); setHeroLogo(null); };
   }, []);
   return (
-    <div ref={box} style={{ opacity: 0 }} className={`relative aspect-[490/560] will-change-transform ${hasClip ? 'h-[min(24svh,12rem)] max-lg:mb-[14svh] lg:h-[min(42svh,21rem)]' : 'mx-auto h-[min(38svh,19rem)] lg:h-[min(64svh,31rem)]'}`}>
+    <div ref={box} style={{ opacity: 0 }} className={`relative aspect-[490/560] will-change-transform ${hasClip ? 'h-[min(24svh,13rem)] max-lg:mx-auto max-lg:mb-[17svh] lg:h-[min(42svh,21rem)]' : 'mx-auto h-[min(38svh,19rem)] lg:h-[min(64svh,31rem)]'}`}>
       <img src={logo} alt="Baseball Legends" className="size-full object-contain drop-shadow-[0_18px_40px_rgb(0_0_0/0.65)]" />
       <span aria-hidden className="logo-shine" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
     </div>

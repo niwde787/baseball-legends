@@ -224,10 +224,20 @@ export class Stadium {
   }
 
   /** When a real clip is playing, it brings its own stadium. This keeps the sparks and confetti on top of it. */
-  withClip(on: boolean) { this.clip = on; this.park.visible = !on; this.act = null; this.ball.visible = false; }
+  withClip(on: boolean) {
+    if (on === this.clip) return;
+    this.clip = on;
+    this.act = null;
+    this.ball.visible = false;
+    this.nextAct = this.time.value + 0.15;
+    this.drawTrail(this.ball.position, 1, 0);
+    for (const part of this.park.children) part.visible = !on;
+    for (const beam of this.beams) beam.visible = true;
+    if (on) this.power.value = 1;
+  }
 
   /** A hit on cue, for moments in a clip. */
-  hit() { if (this.options.still) return; this.strike(); this.options.onLogo('slam'); }
+  hit() { if (this.options.still || !this.live) return; this.strike(); this.options.onLogo('slam'); }
 
   /** Something good happened in the game: the lights run round the park. 1 is a home run. */
   cheer(strength: number) {
@@ -303,7 +313,7 @@ export class Stadium {
     }
     for (const [i, beam] of this.beams.entries()) {
       beam.rotation.z = Math.sin(t * (0.42 + i * 0.05) + i * 1.9) * 0.62;
-      beam.material.opacity = this.power.value * (0.2 + this.flash.value * 0.35);
+      beam.material.opacity = this.power.value * ((this.clip ? 0.1 : 0.2) + this.flash.value * 0.35);
     }
     this.drawConfetti(dt, t);
     this.drawBurst();
