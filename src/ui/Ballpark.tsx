@@ -63,7 +63,7 @@ export const Ballpark = memo(function Ballpark({ stadium, className, labels = fa
   const s = shapes(stadium);
   const marks = [[d.left, -45, h.left], [d.leftCenter, -22.5, h.leftCenter], [d.center, 0, h.center], [d.rightCenter, 22.5, h.rightCenter], [d.right, 45, h.right]] as const;
   return (
-    <svg viewBox={labels ? '-300 -208 600 404' : '-292 -172 584 366'} className={className} role="img" aria-label={`${stadium.name}: ${d.left} feet to left, ${d.center} to center, ${d.right} to right`}>
+    <svg viewBox={labels ? '-325 -208 650 404' : '-292 -172 584 366'} className={className} role="img" aria-label={`${stadium.name}: ${d.left} feet to left, ${d.center} to center, ${d.right} to right`}>
       <path d={s.edge} fill={PARK.side} stroke={PARK.side} />
       <path d={s.base} fill={PARK.track} />
       <path d={s.grass} fill={PARK.grass} />
