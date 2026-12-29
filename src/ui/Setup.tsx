@@ -19,7 +19,7 @@ import { Tabs } from './bits';
 import { PlayerPicker } from './PlayerPicker';
 import { goStep, STEPS, useStep, type Step } from './route';
 
-const SLOT_NAMES: Record<Slot, string> = {
+export const SLOT_NAMES: Record<Slot, string> = {
   C: 'Catcher', '1B': 'First base', '2B': 'Second base', '3B': 'Third base', SS: 'Shortstop', LF: 'Left field', CF: 'Center field', RF: 'Right field', DH: 'Designated hitter',
   SP1: 'Starter 1', SP2: 'Starter 2', SP3: 'Starter 3', SP4: 'Starter 4', SP5: 'Starter 5', SP6: 'Starter 6',
   RP1: 'Long relief', RP2: 'Middle relief', RP3: 'Middle relief', RP4: 'Setup', RP5: 'Setup', CP1: 'Closer',
@@ -31,8 +31,8 @@ const COPY: Record<Mode, { title: string; action: string }> = {
 };
 const STEP_NAMES: Record<Step, string> = { lineup: 'Lineup', order: 'Batting order', rotation: 'Rotation', bullpen: 'Bullpen', ballpark: 'Ballpark' };
 const STEP_SLOTS: Record<Step, readonly Slot[]> = { lineup: FIELD_SLOTS, order: [], rotation: STARTER_SLOTS, bullpen: RELIEF_SLOTS, ballpark: [] };
-const batLine = (p: Player) => `${formatRate(careerAverage(p.batting!))} AVG, ${p.batting!.hr} HR`;
-const armLine = (p: Player) => `${careerEra(p.pitching!).toFixed(2)} ERA, ${p.pitching!.w}-${p.pitching!.l}${p.pitching!.sv >= 50 ? `, ${p.pitching!.sv} SV` : ''}`;
+export const batLine = (p: Player) => `${formatRate(careerAverage(p.batting!))} AVG, ${p.batting!.hr} HR`;
+export const armLine = (p: Player) => `${careerEra(p.pitching!).toFixed(2)} ERA, ${p.pitching!.w}-${p.pitching!.l}${p.pitching!.sv >= 50 ? `, ${p.pitching!.sv} SV` : ''}`;
 const NOBODY: Team = { name: '', roster: {}, order: [], stadium: '' };
 
 const missing = (team: Team, step: Step) => STEP_SLOTS[step].filter((s) => team.roster[s] === undefined).length;

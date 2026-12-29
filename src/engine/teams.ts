@@ -78,6 +78,12 @@ export function teamRating(team: Team): { bats: number; arms: number } {
 }
 
 const isReliever = (player: Player) => (player.pitching?.sv ?? 0) >= 100 && player.pitching!.gs < 400;
+/** Starters start and closers close. Falls back to everyone when nobody of the right kind is left. */
+export function suited(pool: Player[], slot: Slot): Player[] {
+  if (!isPitcherSlot(slot)) return pool;
+  const right = pool.filter((p) => isReliever(p) === !slot.startsWith('SP'));
+  return right.length ? right : pool;
+}
 
 // --- Building teams -----------------------------------------------------------------------------
 

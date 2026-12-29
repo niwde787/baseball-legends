@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import { players } from '../engine/data/players';
 import { isRegularSeasonOver, USER_TEAM } from '../engine/season';
 import { seriesWinner, seriesWins } from '../engine/series';
+import { hasRooms, savedRoom } from '../net/rooms';
 import { useGame, type Mode } from '../store/game';
 import { hasClip, setHeroLogo } from './Backdrop';
 import logo from './logo.webp';
-import { go } from './route';
+import { go, goRoom } from './route';
 import type { LogoMove } from './stadium';
 
 export function Home() {
@@ -23,6 +24,7 @@ export function Home() {
           <p className="hero-rise mt-4 max-w-[34ch] text-lg text-[#c9d6ef] [text-shadow:0_1px_14px_rgb(8_15_32/0.95)] sm:text-xl">Play out games between {players.length} players from 1890 to today, built on what they really did.</p>
           <div className="hero-rise mt-6 flex flex-wrap gap-2.5">
             <button className="btn btn-main px-7 text-lg max-sm:w-full" onClick={() => start('game')}>Play a game</button>
+            {hasRooms && savedRoom() && <button className="btn btn-line backdrop-blur-md" onClick={() => goRoom(savedRoom())}>Back to your friend’s game</button>}
             {openSeason && <button className="btn btn-line backdrop-blur-md" onClick={() => go('season')}>Back to your season, {season.records[USER_TEAM]!.w}-{season.records[USER_TEAM]!.l}{isRegularSeasonOver(season) ? '' : `, day ${season.day}`}</button>}
             {openSeries && wins && <button className="btn btn-line backdrop-blur-md" onClick={() => go('series')}>Back to your series, {wins[0]}-{wins[1]}</button>}
           </div>
@@ -30,8 +32,9 @@ export function Home() {
       </section>
 
       <nav aria-label="Ways to play" className="mt-4">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className={`grid gap-3 sm:grid-cols-2 ${hasRooms ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
           {([
+            ...(hasRooms ? [['Play a friend', 'Share a code, draft against each other, and watch the game together.', () => go('room')] as const] : []),
             ['Best of seven', 'Two teams, two ballparks, first to four wins.', () => start('series')],
             ['Season', 'Take one club through 90 games and a championship.', () => start('season')],
             ['Home run derby', 'Two sluggers head to head, or a bracket of up to ten.', () => go('derby')],

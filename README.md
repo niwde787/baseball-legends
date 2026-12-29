@@ -67,3 +67,15 @@ npm run accuracy && npm test
 ## Credits
 
 Player and league statistics: [Lahman Baseball Database](https://sabr.org/lahman-database/), 1871 to 2025, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Totals and league averages were computed from it for this game. Anything you publish that includes `data/players.ts` or `data/history.ts` needs to keep this credit and share that data under the same license.
+
+## Playing a friend
+
+Two people share a room by code or link, draft against each other, and watch the same game in step. It needs a free Firebase project:
+
+1. Turn on **Anonymous** sign-in under Authentication.
+2. Create a **Realtime Database** and paste `database.rules.json` into its Rules tab.
+3. Put the web app config, including `databaseURL`, in `src/net/config.ts`.
+
+Until step 3 the game runs without rooms and doesn't mention them.
+
+A room is only a list of moves. `src/engine/room.ts` replays it, so both phones reach the same draft and the same game without sending any plays. Rooms hold two display names, team names and ballparks, and no email addresses. Only the two players can read a room once it's full, and nobody can list rooms.

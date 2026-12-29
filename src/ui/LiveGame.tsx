@@ -1,5 +1,5 @@
 import { FastForward, Pause, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { ordinal } from '../engine/game';
 import { seriesWinner } from '../engine/series';
@@ -25,12 +25,25 @@ const beat = ({ outcome, runs }: PlayEvent) => (outcome === 'homer' ? 3 : runs ?
 export function LiveGame() {
   const live = useGame((s) => s.live);
   useEffect(() => { if (!live) go('home'); }, [live]);
-  return live && <Playback key={live.result.seed} live={live} />;
+  return live && <OwnGame key={live.result.seed} live={live} />;
 }
 
-function Playback({ live }: { live: Live }) {
-  const { result } = live;
-  const { events } = result;
+/** Where a game is, and who's in charge of moving it along. */
+export interface Deck {
+  shown: number;
+  playing: boolean;
+  speed: number;
+  setPlaying: (on: boolean) => void;
+  setSpeed: (speed: number) => void;
+  /** Skipping ahead. A game shared with a friend goes without. */
+  jump?: (to: number) => void;
+}
+
+/** How long a play stays up, in milliseconds. */
+export const holdFor = (event: PlayEvent, speed: number) => SPEEDS[speed]!.delay * beat(event);
+
+function OwnGame({ live }: { live: Live }) {
+  const { events } = live.result;
   const [shown, setShown] = useState(1);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -39,12 +52,22 @@ function Playback({ live }: { live: Live }) {
 
   useEffect(() => {
     if (!playing || done) return;
-    const timer = setTimeout(() => setShown((n) => n + 1), SPEEDS[speed]!.delay * beat(now));
+    const timer = setTimeout(() => setShown((n) => n + 1), holdFor(now, speed));
     return () => clearTimeout(timer);
   }, [playing, done, speed, shown, now]);
 
+  return <Playback live={live} deck={{ shown, playing, speed, setPlaying, setSpeed, jump: setShown }} actions={<NextSteps live={live} />} />;
+}
+
+export function Playback({ live, deck, actions, aside }: { live: Pick<Live, 'result' | 'title'>; deck: Deck; actions: ReactNode; aside?: ReactNode }) {
+  const { result } = live;
+  const { events } = result;
+  const { shown, playing, speed, setPlaying, setSpeed, jump } = deck;
+  const done = shown >= events.length;
+  const now = events[shown - 1]!;
+
   const board = useMemo(() => boardAt(events, shown, { away: result.away.name, home: result.home.name }), [events, shown, result]);
-  const toNextHalf = () => { const next = events.findIndex((e, i) => i >= shown && (e.kind === 'inning' || e.kind === 'final')); setShown(next === -1 ? events.length : next + 1); };
+  const toNextHalf = () => { const next = events.findIndex((e, i) => i >= shown && (e.kind === 'inning' || e.kind === 'final')); jump?.(next === -1 ? events.length : next + 1); };
 
   useEffect(() => {
     if (now.kind === 'final') nudge(1);
@@ -75,17 +98,18 @@ function Playback({ live }: { live: Live }) {
           <Situation events={events} shown={shown} />
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn btn-main min-w-28" onClick={() => setPlaying(!playing)}>{playing ? <><Pause className="size-5" aria-hidden />Pause</> : <><Play className="size-5" aria-hidden />Play</>}</button>
-            <button className="btn btn-line" onClick={toNextHalf}><SkipForward className="size-5" aria-hidden />Next half</button>
-            <button className="btn btn-line" onClick={() => setShown(events.length)}><FastForward className="size-5" aria-hidden />Final</button>
+            {jump && <button className="btn btn-line" onClick={toNextHalf}><SkipForward className="size-5" aria-hidden />Next half</button>}
+            {jump && <button className="btn btn-line" onClick={() => jump(events.length)}><FastForward className="size-5" aria-hidden />Final</button>}
             <SoundButton />
             <div role="group" aria-label="Speed" className="chips sm:ml-auto">
               {SPEEDS.map((s, i) => <button key={s.label} className="chip" aria-pressed={i === speed} onClick={() => setSpeed(i)}>{s.label}</button>)}
-              {!playing && <button className="chip" onClick={() => setShown(shown + 1)}>Next play</button>}
+              {!playing && jump && <button className="chip" onClick={() => jump(shown + 1)}>Next play</button>}
             </div>
           </div>
         </>
       )}
-      {done && <Final live={live} />}
+      {aside}
+      {done && <Final result={result}>{actions}</Final>}
       <Scoreboard {...board} batting={done ? null : now.top ? 'away' : 'home'} />
       {done && <BoxScore result={result} />}
       <Story result={result} shown={shown} done={done} />
@@ -262,24 +286,30 @@ const recap = (r: GameResult): string => {
   return `The ${win.name} beat the ${lose.name}, ${win.runs}-${lose.runs}.`;
 };
 
-function Final({ live: { result, from } }: { live: Live }) {
-  const { playGame, watchDay, advanceSeries, series, playoffs, season } = useGame();
+function Final({ result, children }: { result: GameResult; children: ReactNode }) {
   const { mvp } = result;
-  const active = from === 'series' ? series : from === 'playoffs' ? playoffs?.series : null;
   return (
     <div className="space-y-4">
       <p className="text-[clamp(1.9rem,6.5vw,3.6rem)] leading-[1.05] font-extrabold tracking-tight text-gold" role="status">{recap(result)}</p>
       <MvpCard title="Player of the game" playerId={mvp.playerId} detail={lineSummary(result[mvp.side].stats[mvp.playerId]!)} />
-      <div className="flex flex-wrap gap-2">
-        {from === 'game' && <><button className="btn btn-main" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('setup')}>Change teams</button></>}
-        {from === 'season' && <><button className="btn btn-main" onClick={() => go('season')}>Back to the season</button>{season && season.day <= 90 && <button className="btn btn-line" onClick={watchDay}>Watch the next game</button>}</>}
-        {active && (from === 'series' || from === 'playoffs') && (
-          <>
-            {seriesWinner(active) === null && <button className="btn btn-main" onClick={() => advanceSeries(from, 'watch')}>Watch game {active.games.length + 1}</button>}
-            <button className={`btn ${seriesWinner(active) === null ? 'btn-line' : 'btn-main'}`} onClick={() => go(from === 'series' ? 'series' : 'season')}>Back to the series</button>
-          </>
-        )}
-      </div>
+      {children}
+    </div>
+  );
+}
+
+function NextSteps({ live: { from } }: { live: Live }) {
+  const { playGame, watchDay, advanceSeries, series, playoffs, season } = useGame();
+  const active = from === 'series' ? series : from === 'playoffs' ? playoffs?.series : null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {from === 'game' && <><button className="btn btn-main" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('setup')}>Change teams</button></>}
+      {from === 'season' && <><button className="btn btn-main" onClick={() => go('season')}>Back to the season</button>{season && season.day <= 90 && <button className="btn btn-line" onClick={watchDay}>Watch the next game</button>}</>}
+      {active && (from === 'series' || from === 'playoffs') && (
+        <>
+          {seriesWinner(active) === null && <button className="btn btn-main" onClick={() => advanceSeries(from, 'watch')}>Watch game {active.games.length + 1}</button>}
+          <button className={`btn ${seriesWinner(active) === null ? 'btn-line' : 'btn-main'}`} onClick={() => go(from === 'series' ? 'series' : 'season')}>Back to the series</button>
+        </>
+      )}
     </div>
   );
 }

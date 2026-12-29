@@ -1,0 +1,53 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && (!data.exists() || !data.child('seats/guest').exists() || data.child('seats/host/uid').val() === auth.uid || data.child('seats/guest/uid').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('seats/host/uid').val() === auth.uid && !newData.child('seats/guest').exists() && !newData.child('log').exists()) || (!newData.exists() && data.child('seats/host/uid').val() === auth.uid))",
+        ".validate": "$code.matches(/^[BCDFGHJKMNPQRTVWXZ2346789]{5}$/) && newData.hasChildren(['made', 'build', 'kind', 'clock', 'seats'])",
+        "made": { ".validate": "newData.val() === now" },
+        "build": { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "kind": { ".validate": "newData.val() === 'single' || newData.val() === 'series'" },
+        "clock": { ".validate": "newData.val() === 30 || newData.val() === 60" },
+        "seats": {
+          "$seat": {
+            ".write": "auth != null && $seat === 'guest' && root.child('rooms').child($code).child('seats/host').exists() && ((!data.exists() && !root.child('rooms').child($code).child('log').exists() && newData.child('uid').val() === auth.uid && root.child('rooms').child($code).child('seats/host/uid').val() !== auth.uid) || (data.child('uid').val() === auth.uid && !newData.exists()))",
+            ".validate": "($seat === 'host' || $seat === 'guest') && newData.hasChildren(['uid', 'name', 'team', 'park'])",
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18" },
+            "team": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18" },
+            "park": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+            "$other": { ".validate": false }
+          }
+        },
+        "log": {
+          "$n": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('seats').child(newData.child('by').val()).child('uid').val() === auth.uid && ($n === 'n0000' || data.parent().child(newData.child('after').val()).exists())",
+            ".validate": "$n.matches(/^n[0-9]{4}$/) && newData.hasChildren(['by', 'at', 'do', 'after'])",
+            "by": { ".validate": "newData.val() === 'host' || newData.val() === 'guest'" },
+            "at": { ".validate": "newData.val() === now" },
+            "do": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "after": { ".validate": "newData.isString() && newData.val().length <= 5" },
+            "$other": { ".validate": false }
+          }
+        },
+        "here": {
+          "$seat": {
+            ".write": "auth != null && root.child('rooms').child($code).child('seats').child($seat).child('uid').val() === auth.uid",
+            ".validate": "newData.isNumber() || newData.isBoolean()"
+          }
+        },
+        "say": {
+          "$seat": {
+            ".write": "auth != null && root.child('rooms').child($code).child('seats').child($seat).child('uid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['what', 'at'])",
+            "what": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
