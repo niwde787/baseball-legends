@@ -14,7 +14,6 @@ import { PlayerPicker } from './PlayerPicker';
 const ROUND_NAMES: Record<DerbyRound, string> = { duel: 'Head to head', playIn: 'Play-in', quarter: 'Quarterfinal', semi: 'Semifinal', final: 'Final' };
 const SIZE_NOTES: Record<DerbySize, string> = {
   2: 'Two hitters, three minutes each. Most homers wins.',
-  8: 'Eight hitters in a bracket. Three minutes each, two in the final.',
   10: 'Ten hitters in a bracket. The bottom four play in, then three minutes each, two in the final.',
 };
 const HOW_MANY = ['', 'one round', 'two rounds', 'three rounds', 'four rounds'];
@@ -77,7 +76,7 @@ function DerbyRun({ derby, onChange, onQuit }: { derby: Derby; onChange: (d: Der
       </div>
       {roundsHere.length > 1 && <section aria-label="Bracket">
         <h2 className="mb-2 text-2xl">Bracket</h2>
-        <div className={`grid grid-cols-1 gap-4 ${roundsHere.length > 3 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'}`}>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {roundsHere.map((round) => (
             <div key={round}>
               <h3 className="mb-2 text-lg text-dim">{ROUND_NAMES[round]}{(round === 'quarter' || round === 'semi') && 's'}</h3>

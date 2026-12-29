@@ -7,7 +7,7 @@ import { shuffle, type Rng } from './rng';
 import type { Player, Stadium } from './types';
 
 /** Two is a single head-to-head. With ten, the bottom four play in for the last two spots. */
-export const DERBY_SIZES = [2, 8, 10] as const;
+export const DERBY_SIZES = [2, 10] as const;
 export type DerbySize = (typeof DERBY_SIZES)[number];
 export const MIN_HOMERS = 250;
 export const derbyPool = players.filter((p) => (p.batting?.hr ?? 0) >= MIN_HOMERS);
@@ -30,15 +30,11 @@ const BONUS_SECONDS = 30;
 export const bonusDistance = (stadium: Stadium): number => (stadium.elevation ? 475 : 440);
 
 /** Draws hitters at random, keeping any that are already picked. */
-export const randomField = (rng: Rng, size: DerbySize = 8, keep: readonly number[] = []): number[] => [...keep, ...shuffle(derbyPool.filter((p) => !keep.includes(p.id)), rng).map((p) => p.id)].slice(0, size);
+export const randomField = (rng: Rng, size: DerbySize = 10, keep: readonly number[] = []): number[] => [...keep, ...shuffle(derbyPool.filter((p) => !keep.includes(p.id)), rng).map((p) => p.id)].slice(0, size);
 
 type Plan = [round: DerbyRound, a: number | null, b: number | null, next: DerbyMatch['next']];
 const PLANS: Record<DerbySize, Plan[]> = {
   2: [['duel', 1, 2, null]],
-  8: [
-    ['quarter', 1, 8, [4, 0]], ['quarter', 4, 5, [4, 1]], ['quarter', 3, 6, [5, 0]], ['quarter', 2, 7, [5, 1]],
-    ['semi', null, null, [6, 0]], ['semi', null, null, [6, 1]], ['final', null, null, null],
-  ],
   10: [
     ['playIn', 8, 9, [2, 1]], ['playIn', 7, 10, [5, 1]],
     ['quarter', 1, null, [6, 0]], ['quarter', 4, 5, [6, 1]], ['quarter', 3, 6, [7, 0]], ['quarter', 2, null, [7, 1]],
@@ -48,7 +44,7 @@ const PLANS: Record<DerbySize, Plan[]> = {
 
 export function createDerby(ids: number[], stadium: string): Derby {
   const size = DERBY_SIZES.find((n) => n === ids.length);
-  if (!size || new Set(ids).size !== size) throw new Error('A derby needs two, eight or ten different hitters');
+  if (!size || new Set(ids).size !== size) throw new Error('A derby needs two or ten different hitters');
   const field = ids.toSorted((a, b) => getPlayer(b).batting!.hr - getPlayer(a).batting!.hr);
   return { field, stadium, matches: PLANS[size].map(([round, a, b, next]) => ({ round, seeds: [a, b], next, result: null })) };
 }

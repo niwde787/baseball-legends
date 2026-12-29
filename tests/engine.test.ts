@@ -150,8 +150,8 @@ describe('the derby', () => {
     expect(homers / rounds).toBeLessThan(24);
   });
 
-  it('works with two, eight or ten hitters', () => {
-    const matchups = { 2: 1, 8: 7, 10: 9 } as const;
+  it('works with two or ten hitters', () => {
+    const matchups = { 2: 1, 10: 9 } as const;
     for (const size of DERBY_SIZES) for (let i = 0; i < 60; i++) {
       const rng = createRng(i);
       const field = randomField(rng, size);
@@ -163,7 +163,7 @@ describe('the derby', () => {
       const losers = derby.matches.map((m) => m.seeds.find((s) => s !== m.result!.winner));
       expect(new Set([...losers, champion(derby)]).size).toBe(size);
     }
-    expect(() => createDerby(randomField(createRng(1), 8).slice(0, 5), 'Yankee Stadium')).toThrow();
+    expect(() => createDerby(randomField(createRng(1)).slice(0, 8), 'Yankee Stadium')).toThrow();
   });
   it('keeps hitters you already picked when the size changes', () => {
     const two = randomField(createRng(1), 2);
