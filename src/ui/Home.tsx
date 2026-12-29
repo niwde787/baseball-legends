@@ -34,7 +34,7 @@ export function Home() {
           {([
             ['Best of seven', 'Two teams, two ballparks, first to four wins.', () => start('series')],
             ['Season', 'Take one club through 90 games and a championship.', () => start('season')],
-            ['Home run derby', 'Eight sluggers and one bracket.', () => go('derby')],
+            ['Home run derby', 'Two sluggers head to head, or a bracket of up to ten.', () => go('derby')],
             ['The lab', 'Matchup odds, players in other eras, and how the engine compares with history.', () => go('lab')],
           ] as const).map(([title, text, action]) => (
             <li key={title}><button className="glass flex h-full w-full flex-col justify-between gap-6 rounded-2xl p-5 text-left transition-colors hover:bg-[#1b2b52]" onClick={action}><span className="text-2xl leading-none font-extrabold tracking-tight">{title}</span><span className="text-dim">{text}</span></button></li>

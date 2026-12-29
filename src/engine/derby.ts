@@ -6,7 +6,9 @@ import { leagueRates } from './matchup';
 import { shuffle, type Rng } from './rng';
 import type { Player, Stadium } from './types';
 
-export const DERBY_SIZE = 8;
+/** Two is a single head-to-head. With ten, the bottom four play in for the last two spots. */
+export const DERBY_SIZES = [2, 8, 10] as const;
+export type DerbySize = (typeof DERBY_SIZES)[number];
 export const MIN_HOMERS = 250;
 export const derbyPool = players.filter((p) => (p.batting?.hr ?? 0) >= MIN_HOMERS);
 
@@ -15,34 +17,45 @@ export interface Homer extends Launch { distance: number; angle: number; height:
 /** `null` marks a swing that stayed in the park. */
 export interface Swing { homer: Homer | null }
 export interface Round { swings: Swing[]; homers: number; longest: number; bonus: boolean; swingOff: number | null }
-export interface DerbyMatch { round: 1 | 2 | 3; seeds: [number, number] | null; result: { rounds: [Round, Round]; winner: number } | null }
+export type DerbyRound = 'duel' | 'playIn' | 'quarter' | 'semi' | 'final';
+/** A `null` seed is a spot still to be won. `next` is where the winner goes: which match, and which side of it. */
+export interface DerbyMatch { round: DerbyRound; seeds: [number | null, number | null]; next: [match: number, side: 0 | 1] | null; result: { rounds: [Round, Round]; winner: number } | null }
 /** `field` is in seed order, so seed 1 is `field[0]`. */
 export interface Derby { field: number[]; stadium: string; matches: DerbyMatch[] }
 
-const ROUND_SECONDS = { 1: 180, 2: 180, 3: 120 } as const;
+const ROUND_SECONDS: Record<DerbyRound, number> = { duel: 180, playIn: 180, quarter: 180, semi: 180, final: 120 };
 const SECONDS_PER_SWING = 5;
 const BONUS_SECONDS = 30;
 /** Two shots this long earn bonus time. In thin air 440 feet is routine, so the mark goes up. */
 export const bonusDistance = (stadium: Stadium): number => (stadium.elevation ? 475 : 440);
 
-export const randomField = (rng: Rng): number[] => shuffle(derbyPool, rng).slice(0, DERBY_SIZE).map((p) => p.id);
+/** Draws hitters at random, keeping any that are already picked. */
+export const randomField = (rng: Rng, size: DerbySize = 8, keep: readonly number[] = []): number[] => [...keep, ...shuffle(derbyPool.filter((p) => !keep.includes(p.id)), rng).map((p) => p.id)].slice(0, size);
+
+type Plan = [round: DerbyRound, a: number | null, b: number | null, next: DerbyMatch['next']];
+const PLANS: Record<DerbySize, Plan[]> = {
+  2: [['duel', 1, 2, null]],
+  8: [
+    ['quarter', 1, 8, [4, 0]], ['quarter', 4, 5, [4, 1]], ['quarter', 3, 6, [5, 0]], ['quarter', 2, 7, [5, 1]],
+    ['semi', null, null, [6, 0]], ['semi', null, null, [6, 1]], ['final', null, null, null],
+  ],
+  10: [
+    ['playIn', 8, 9, [2, 1]], ['playIn', 7, 10, [5, 1]],
+    ['quarter', 1, null, [6, 0]], ['quarter', 4, 5, [6, 1]], ['quarter', 3, 6, [7, 0]], ['quarter', 2, null, [7, 1]],
+    ['semi', null, null, [8, 0]], ['semi', null, null, [8, 1]], ['final', null, null, null],
+  ],
+};
 
 export function createDerby(ids: number[], stadium: string): Derby {
-  if (new Set(ids).size !== DERBY_SIZE) throw new Error('A derby needs eight different hitters');
+  const size = DERBY_SIZES.find((n) => n === ids.length);
+  if (!size || new Set(ids).size !== size) throw new Error('A derby needs two, eight or ten different hitters');
   const field = ids.toSorted((a, b) => getPlayer(b).batting!.hr - getPlayer(a).batting!.hr);
-  const first: [number, number][] = [[1, 8], [4, 5], [3, 6], [2, 7]];
-  return {
-    field, stadium,
-    matches: [
-      ...first.map((seeds): DerbyMatch => ({ round: 1, seeds, result: null })),
-      { round: 2, seeds: null, result: null }, { round: 2, seeds: null, result: null }, { round: 3, seeds: null, result: null },
-    ],
-  };
+  return { field, stadium, matches: PLANS[size].map(([round, a, b, next]) => ({ round, seeds: [a, b], next, result: null })) };
 }
 
 export const seedPlayer = (derby: Derby, seed: number): Player => getPlayer(derby.field[seed - 1]!);
-export const nextMatch = (derby: Derby): number => derby.matches.findIndex((m) => m.seeds && !m.result);
-export const champion = (derby: Derby): number | null => derby.matches[6]!.result?.winner ?? null;
+export const nextMatch = (derby: Derby): number => derby.matches.findIndex((m) => m.seeds.every((s) => s !== null) && !m.result);
+export const champion = (derby: Derby): number | null => derby.matches.at(-1)!.result?.winner ?? null;
 
 /** Power in today's terms, so a dead-ball slugger isn't stuck with a dead ball. */
 const homersPerAtBat = (p: Player) => leagueRates(eraEnvironments.modern, { batter: p }).hr * 1.12;
@@ -84,9 +97,10 @@ function takeRound(player: Player, stadium: Stadium, seconds: number, rng: Rng):
 
 export function playMatch(derby: Derby, index: number, rng: Rng): Derby {
   const match = derby.matches[index];
-  if (!match?.seeds || match.result) throw new Error('That matchup is not ready to play');
+  const [one, two] = match?.seeds ?? [null, null];
+  if (!match || match.result || one === null || two === null) throw new Error('That matchup is not ready to play');
   const stadium = getStadium(derby.stadium);
-  const hitters = match.seeds.map((seed) => seedPlayer(derby, seed)) as [Player, Player];
+  const hitters: [Player, Player] = [seedPlayer(derby, one), seedPlayer(derby, two)];
   const rounds = hitters.map((h) => takeRound(h, stadium, ROUND_SECONDS[match.round], rng)) as [Round, Round];
   let [a, b] = [rounds[0].homers, rounds[1].homers];
   // Ties go to three-swing swing-offs until somebody wins one.
@@ -95,14 +109,11 @@ export function playMatch(derby: Derby, index: number, rng: Rng): Derby {
     rounds.forEach((r, i) => { r.swingOff = tries[i]!; });
     [a, b] = tries;
   }
-  const winner = match.seeds[a > b ? 0 : 1];
-  const matches = derby.matches.map((m, i) => (i === index ? { ...m, result: { rounds, winner } } : m));
-  const fill = (target: number, x: number, y: number) => {
-    const [first, second] = [matches[x]!.result, matches[y]!.result];
-    if (first && second && !matches[target]!.seeds) matches[target] = { ...matches[target]!, seeds: [first.winner, second.winner] };
-  };
-  fill(4, 0, 1);
-  fill(5, 2, 3);
-  fill(6, 4, 5);
+  const winner = a > b ? one : two;
+  const matches = derby.matches.map((m, i): DerbyMatch => {
+    if (i === index) return { ...m, result: { rounds, winner } };
+    if (match.next?.[0] !== i) return m;
+    return { ...m, seeds: match.next[1] === 0 ? [winner, m.seeds[1]] : [m.seeds[0], winner] };
+  });
   return { ...derby, matches };
 }

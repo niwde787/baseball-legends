@@ -218,7 +218,7 @@ export class FlightView {
   private side(shot: Shot): Camera {
     const turn = shot.homer.angle < 0 ? -1 : 1;
     const narrow = this.camera.aspect < 1.15;
-    return this.fit(shot.homer.angle + turn * (narrow ? 42 : 56), 27, shot.points, { x: narrow ? 0.24 : 0.26, top: narrow ? 0.5 : 0.46, bottom: narrow ? 0.5 : 0.34 });
+    return this.fit(shot.homer.angle + turn * (narrow ? 42 : 56), 27, shot.points, { x: narrow ? 0.24 : 0.26, top: narrow ? 0.62 : 0.46, bottom: narrow ? 0.4 : 0.34 });
   }
 
   // --- Playing ----------------------------------------------------------------------------------------

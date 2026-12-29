@@ -3,7 +3,7 @@ import { checkHitter, checkPitcher, checkSeason, fillerTeam, hitters, pitchers }
 import { checkSeasons, contexts } from '../src/engine/data/history';
 import { getPlayer, players } from '../src/engine/data/players';
 import { getStadium, stadiums } from '../src/engine/data/stadiums';
-import { champion, createDerby, nextMatch, playMatch, randomField } from '../src/engine/derby';
+import { champion, createDerby, DERBY_SIZES, nextMatch, playMatch, randomField } from '../src/engine/derby';
 import { matchupRates } from '../src/engine/matchup';
 import { ownSeason, projectAcrossEras } from '../src/engine/projection';
 import { careerAverage, careerEra, careerOnBase, careerSlugging } from '../src/engine/stats';
@@ -148,6 +148,28 @@ describe('the derby', () => {
     }
     expect(homers / rounds).toBeGreaterThan(12);
     expect(homers / rounds).toBeLessThan(24);
+  });
+
+  it('works with two, eight or ten hitters', () => {
+    const matchups = { 2: 1, 8: 7, 10: 9 } as const;
+    for (const size of DERBY_SIZES) for (let i = 0; i < 60; i++) {
+      const rng = createRng(i);
+      const field = randomField(rng, size);
+      expect(new Set(field).size).toBe(size);
+      let derby = createDerby(field, 'Yankee Stadium');
+      while (champion(derby) === null) derby = playMatch(derby, nextMatch(derby), rng);
+      expect(derby.matches).toHaveLength(matchups[size]);
+      // Everybody but the champion loses exactly once.
+      const losers = derby.matches.map((m) => m.seeds.find((s) => s !== m.result!.winner));
+      expect(new Set([...losers, champion(derby)]).size).toBe(size);
+    }
+    expect(() => createDerby(randomField(createRng(1), 8).slice(0, 5), 'Yankee Stadium')).toThrow();
+  });
+  it('keeps hitters you already picked when the size changes', () => {
+    const two = randomField(createRng(1), 2);
+    const ten = randomField(createRng(2), 10, two);
+    expect(ten.slice(0, 2)).toEqual(two);
+    expect(randomField(createRng(3), 2, ten)).toEqual(two);
   });
 });
 
