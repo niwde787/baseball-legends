@@ -195,8 +195,8 @@ function People({ view, mine, up, line, onLeave }: { view: View; mine: Seat; up:
         {person(otherSeat(mine))}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
-        {seats.guest ? <div role="group" aria-label="Reactions" className="flex">{SHOUTS.map((s, i) => <button key={s} className="grid size-11 place-items-center rounded-lg text-xl hover:bg-chalk/10" aria-label={SHOUT_NAMES[i]} onClick={() => line.shout(i)}>{s}</button>)}</div> : <span />}
-        <button className="min-h-11 px-2 text-sm text-dim underline underline-offset-4" onClick={onLeave}>Leave room</button>
+        {seats.guest ? <div role="group" aria-label="Reactions" className="flex">{SHOUTS.map((s, i) => <button key={s} className="grid h-11 w-10 place-items-center rounded-lg text-xl hover:bg-chalk/10 sm:w-11" aria-label={SHOUT_NAMES[i]} onClick={() => line.shout(i)}>{s}</button>)}</div> : <span />}
+        <button className="min-h-11 px-1 text-sm whitespace-nowrap text-dim underline underline-offset-4" onClick={onLeave}>Leave room</button>
       </div>
     </section>
   );
@@ -317,7 +317,7 @@ function TurnBar({ myTurn, rival, first, pick, total, deadline, clock, now }: { 
   return (
     <section aria-label="Draft" className={`sticky top-2 z-10 overflow-hidden rounded-2xl p-4 shadow-xl ring-1 ${myTurn ? 'bg-[#3a1420] ring-stitch' : 'bg-panel ring-rail'}`}>
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0"><h1 className="truncate text-3xl">{myTurn ? 'Your pick' : `${rival} is picking`}</h1><p className="text-dim">{waiting && first ? `${myTurn ? 'You won' : `${rival} won`} the coin flip` : `Pick ${pick} of ${total}`}</p></div>
+        <div className="min-w-0"><h1 className="text-2xl break-words sm:text-3xl">{myTurn ? 'Your pick' : `${rival} is picking`}</h1><p className="text-dim">{waiting && first ? `${myTurn ? 'You won' : `${rival} won`} the coin flip` : `Pick ${pick} of ${total}`}</p></div>
         <p className={`num w-16 text-right text-5xl leading-none ${seconds <= 5 ? 'text-gold' : ''}`} role="timer" aria-label={`${seconds} seconds left`}>{seconds}</p>
       </div>
       <span aria-hidden className="absolute inset-x-0 bottom-0 block h-1.5 origin-left bg-gold" style={{ transform: `scaleX(${Math.min(1, left / (clock * 1000))})` }} />
