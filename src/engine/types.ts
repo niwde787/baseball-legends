@@ -28,6 +28,10 @@ export interface Stadium {
   image: string;
   factors: { hr: number; triple: number; double: number; single: number };
   dimensions: { left: number; leftCenter: number; center: number; rightCenter: number; right: number };
+  /** How tall the wall is in each part of the outfield, in feet. */
+  walls: { left: number; leftCenter: number; center: number; rightCenter: number; right: number };
+  /** Feet above sea level, where it's high enough to matter. */
+  elevation?: number;
 }
 
 export const FIELD_SLOTS = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'] as const;

@@ -1,6 +1,7 @@
 import { getPlayer, players } from './data/players';
 import { eraEnvironments } from './data/history';
 import { getStadium } from './data/stadiums';
+import { crossing, fly, type Launch } from './flight';
 import { leagueRates } from './matchup';
 import { shuffle, type Rng } from './rng';
 import type { Player, Stadium } from './types';
@@ -9,8 +10,10 @@ export const DERBY_SIZE = 8;
 export const MIN_HOMERS = 250;
 export const derbyPool = players.filter((p) => (p.batting?.hr ?? 0) >= MIN_HOMERS);
 
-/** Spray angle runs from -45 (left-field line) to 45 (right-field line). `null` marks a swing that stayed in the park. */
-export interface Swing { homer: { distance: number; angle: number; exitVelocity: number; launchAngle: number } | null }
+/** `angle` is where it lands, from -45 (left-field line) to 45 (right-field line). `wall` is the spot where it left the park. */
+export interface Homer extends Launch { distance: number; angle: number; height: number; time: number; wall: { distance: number; height: number; over: number } }
+/** `null` marks a swing that stayed in the park. */
+export interface Swing { homer: Homer | null }
 export interface Round { swings: Swing[]; homers: number; longest: number; bonus: boolean; swingOff: number | null }
 export interface DerbyMatch { round: 1 | 2 | 3; seeds: [number, number] | null; result: { rounds: [Round, Round]; winner: number } | null }
 /** `field` is in seed order, so seed 1 is `field[0]`. */
@@ -19,7 +22,8 @@ export interface Derby { field: number[]; stadium: string; matches: DerbyMatch[]
 const ROUND_SECONDS = { 1: 180, 2: 180, 3: 120 } as const;
 const SECONDS_PER_SWING = 5;
 const BONUS_SECONDS = 30;
-const BONUS_DISTANCE = 440;
+/** Two shots this long earn bonus time. In thin air 440 feet is routine, so the mark goes up. */
+export const bonusDistance = (stadium: Stadium): number => (stadium.elevation ? 475 : 440);
 
 export const randomField = (rng: Rng): number[] => shuffle(derbyPool, rng).slice(0, DERBY_SIZE).map((p) => p.id);
 
@@ -43,17 +47,24 @@ export const champion = (derby: Derby): number | null => derby.matches[6]!.resul
 /** Power in today's terms, so a dead-ball slugger isn't stuck with a dead ball. */
 const homersPerAtBat = (p: Player) => leagueRates(eraEnvironments.modern, { batter: p }).hr * 1.12;
 
+const bell = (rng: Rng) => (rng() + rng() + rng() + rng() - 2) * 1.73;
+
+/** Finds a swing by this hitter that really clears the wall in this park. */
+export function homer(player: Player, stadium: Stadium, rng: Rng): Homer {
+  const power = 100.5 + homersPerAtBat(player) * 85;
+  for (let tries = 0; ; tries++) {
+    // Every few misses it swings a little harder, so a tough park can't stall it.
+    const launch: Launch = { exitVelocity: Math.min(122, power + bell(rng) * 3.6 + tries * 0.05), launchAngle: Math.min(42, Math.max(19, 28.5 + bell(rng) * 4.6)), spray: (rng() + rng() - 1) * 41 };
+    const flight = fly(launch, stadium.elevation);
+    const wall = crossing(flight, stadium);
+    if (!wall || wall.over <= 0) continue;
+    return { ...launch, distance: Math.round(flight.distance), angle: flight.angle, height: Math.round(flight.height), time: flight.time, wall: { distance: Math.round(wall.distance), height: wall.height, over: wall.over } };
+  }
+}
+
 function swing(player: Player, stadium: Stadium, rng: Rng): Swing {
-  const rate = homersPerAtBat(player);
-  if (rng() >= Math.min(0.68, (0.18 + rate * 4.2) * (0.6 + 0.4 * stadium.factors.hr))) return { homer: null };
-  const bell = (rng() + rng() + rng()) / 1.5 - 1;
-  const distance = Math.round(Math.min(520, Math.max(345, 385 + rate * 450 + (stadium.factors.hr - 1) * 30 + bell * 55)));
-  return {
-    homer: {
-      distance, angle: Math.round((rng() + rng() - 1) * 43),
-      exitVelocity: Math.round(99 + (distance - 380) * 0.11 + rng() * 4), launchAngle: Math.round(25 + rng() * 10),
-    },
-  };
+  const chance = Math.min(0.68, (0.18 + homersPerAtBat(player) * 4.2) * (0.6 + 0.4 * stadium.factors.hr));
+  return { homer: rng() < chance ? homer(player, stadium, rng) : null };
 }
 
 function takeRound(player: Player, stadium: Stadium, seconds: number, rng: Rng): Round {
@@ -65,7 +76,7 @@ function takeRound(player: Player, stadium: Stadium, seconds: number, rng: Rng):
     left -= SECONDS_PER_SWING;
     const s = swing(player, stadium, rng);
     swings.push(s);
-    if (s.homer && s.homer.distance >= BONUS_DISTANCE && ++far === 2 && !bonus) { bonus = true; left += BONUS_SECONDS; }
+    if (s.homer && s.homer.distance >= bonusDistance(stadium) && ++far === 2 && !bonus) { bonus = true; left += BONUS_SECONDS; }
   }
   const homers = swings.filter((s) => s.homer);
   return { swings, homers: homers.length, longest: Math.max(0, ...homers.map((s) => s.homer!.distance)), bonus, swingOff: null };
