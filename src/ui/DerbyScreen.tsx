@@ -156,7 +156,7 @@ function Matchup({ derby, match, onSettled }: { derby: Derby; match: number; onS
                 <Portrait player={player} size={38} />
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-base leading-tight max-sm:tracking-tight max-sm:[font-stretch:78%] sm:text-xl"><span className="max-sm:sr-only">{player.name}</span><span aria-hidden className="sm:hidden">{lastName(player.name)}</span></h2>
-                  <p className="truncate text-sm text-dim">{done ? (winner === seeds[s] ? 'Winner' : 'Out') : active ? 'At bat' : seen(s) ? 'Finished' : 'On deck'}{done && rounds[s].swingOff !== null && `, ${rounds[s].swingOff} in the swing-off`}</p>
+                  <p className="truncate text-sm text-dim">{done ? (winner === seeds[s] ? 'Winner' : 'Out') : active ? 'At bat' : seen(s) ? 'Finished' : 'On deck'}</p>
                 </div>
                 <span className={`num text-3xl leading-none sm:text-6xl ${done && winner === seeds[s] ? 'text-gold' : ''}`} aria-label={`${count(s)} homers`}>{count(s)}</span>
               </div>
@@ -166,6 +166,7 @@ function Matchup({ derby, match, onSettled }: { derby: Derby; match: number; onS
         <FlightStage key={derby.stadium} stadium={stadium} homer={shown} full={full} side={side} shots={rounds[side].swings.slice(0, seen(side)).flatMap((s) => (s.homer ? [s.homer] : []))} />
         <p className="pointer-events-none absolute top-[4.75rem] left-3 text-sm text-dim sm:top-24 sm:left-4 sm:text-base"><span className="num block text-lg text-chalk sm:text-2xl">{derby.stadium}</span>{!full ? 'Round in progress' : swing === longestSwing(rounds[side]) ? 'Longest of the round' : 'Replay'}</p>
       </section>
+      {done && rounds[0].swingOff !== null && <p className="mt-3 font-semibold">Tied at {rounds[0].homers}. {seedPlayer(derby, winner).name} won the swing-off, {rounds[winningSide].swingOff} to {rounds[winningSide === 0 ? 1 : 0].swingOff}.</p>}
       {full && shown && <Summary homer={shown} name={seedPlayer(derby, seeds[side]).name} />}
       {!done && <button className="btn btn-line mt-3" onClick={() => setStep(beats.length)}>Skip to the result</button>}
       {done && (
