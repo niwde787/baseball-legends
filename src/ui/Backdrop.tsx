@@ -33,6 +33,8 @@ export function Backdrop({ screen }: { screen: Screen }) {
   const home = screen === 'home';
   const now = useRef(home);
   const [rolling, setRolling] = useState(false);
+  // Off when the phone won't play it: in Low Power Mode, or with reduced motion. Then the drawn stadium takes over.
+  const showFilm = useRef(hasClip && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
     let gone = false;
@@ -40,12 +42,12 @@ export function Backdrop({ screen }: { screen: Screen }) {
     import('./stadium').then(({ Stadium }) => {
       if (gone || !canvas.current) return;
       stadium = new Stadium(canvas.current, { still, logo: () => logo?.el.getBoundingClientRect() ?? null, onLogo: (move) => logo?.move(move) });
-      stadium.withClip(hasClip && now.current);
+      stadium.withClip(showFilm.current && now.current);
       stadium.show(now.current);
     }).catch(() => { /* No WebGL. The page is complete without it. */ });
     return () => { gone = true; stadium?.dispose(); stadium = null; };
   }, []);
-  useEffect(() => { now.current = home; stadium?.withClip(hasClip && home); stadium?.show(home); }, [home]);
+  useEffect(() => { now.current = home; stadium?.withClip(showFilm.current && home); stadium?.show(home); }, [home]);
 
   // Phones held upright get the cut that follows the player.
   const [tall, setTall] = useState(() => matchMedia('(max-aspect-ratio: 1/1)').matches);
@@ -58,8 +60,7 @@ export function Backdrop({ screen }: { screen: Screen }) {
 
   useEffect(() => {
     const el = video.current;
-    if (!el || !home) return;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el || !home || !showFilm.current) return;
     const { src, done } = playable(film[tall ? './hero/tall.mp4' : './hero/wide.mp4']!);
     let [frame, before, gone] = [0, 0, false];
     const passed = (times: number[], at: number) => times.some((h) => before < h && at >= h && at - before < 0.5);
@@ -72,10 +73,7 @@ export function Backdrop({ screen }: { screen: Screen }) {
       before = at;
     };
     el.src = src;
-    // With reduced motion, one still frame: the follow-through.
-    if (calm) { el.currentTime = cues.slam[1] ?? 0; setRolling(true); stadium?.withClip(true); } else {
-      el.play().then(() => { if (gone) return; setRolling(true); stadium?.withClip(true); watch(); }).catch(() => { if (!gone) stadium?.withClip(false); });
-    }
+    el.play().then(() => { if (gone) return; setRolling(true); watch(); }).catch(() => { if (gone) return; showFilm.current = false; stadium?.withClip(false); });
     return () => { gone = true; cancelAnimationFrame(frame); el.pause(); el.removeAttribute('src'); el.load(); done(); setRolling(false); };
   }, [home, tall]);
 
