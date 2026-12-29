@@ -26,9 +26,11 @@ export function App() {
     <>
       <Backdrop screen={screen} />
       <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
-        <header className="py-3">
-          <button className="flex min-h-11 items-center gap-3 rounded-lg" onClick={() => go('home')}><img src={logo} alt="" className="h-10 w-auto" /><span className={screen === 'home' ? 'sr-only' : 'num text-lg'}>Baseball Legends</span></button>
-        </header>
+        {screen !== 'home' && (
+          <header className="py-3">
+            <button className="flex min-h-11 items-center gap-3 rounded-lg" onClick={() => go('home')}><img src={logo} alt="" className="h-10 w-auto" /><span className="num text-lg">Baseball Legends</span></button>
+          </header>
+        )}
         <main className="flex-1 pt-2 pb-10 sm:pt-6"><View /></main>
         {screen !== 'setup' && (
           <footer className="border-t border-rail py-5 text-sm text-dim">

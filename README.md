@@ -41,7 +41,8 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
   - `flight.ts` flies a batted ball with gravity, drag and spin, after Alan Nathan's trajectory calculator. The home run derby uses it with each park's real wall heights, so every homer truly clears the wall. `src/ui/flightView.ts` draws it.
 - `src/ui/sound/` is the crowd and field noise. `cues.ts` decides what each play sounds like, and `scripts/make_sounds.py` made every sound from scratch, so there's nothing to license.
 - `src/store/` is saved state and what each button does.
-- `src/ui/` is the screens. `ball.ts` is the three.js scene behind them. Remove `<Backdrop>` from `App.tsx` and everything else still works.
+- `src/ui/` is the screens. `stadium.ts` is the three.js night stadium behind them: it plays with the logo on the front page and dims behind the game. Remove `<Backdrop>` from `App.tsx` and everything else still works.
+- To put film behind the front page instead, run `python scripts/make_hero.py <video>`. Only use footage you have a license for, since this repository and the site are public.
 - `tests/` covers the rules of baseball, the bookkeeping and historical accuracy.
 
 ## How the history works

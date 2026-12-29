@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { players } from '../engine/data/players';
-import { simulateGame } from '../engine/game';
-import { createRng } from '../engine/rng';
 import { isRegularSeasonOver, USER_TEAM } from '../engine/season';
 import { seriesWinner, seriesWins } from '../engine/series';
-import { emptyTeam, fillTeam, PRESETS } from '../engine/teams';
 import { useGame, type Mode } from '../store/game';
+import { hasClip, setHeroLogo } from './Backdrop';
+import logo from './logo.webp';
 import { go } from './route';
-import { boardAt, Scoreboard } from './Scoreboard';
+import type { LogoMove } from './stadium';
 
 export function Home() {
   const { setMode, series, season, playoffs } = useGame();
@@ -17,17 +16,18 @@ export function Home() {
   const openSeason = season && !(playoffs && seriesWinner(playoffs.series) !== null);
   return (
     <div>
-      <section className="flex min-h-[62svh] flex-col justify-end pb-8 sm:min-h-[64svh] sm:justify-center">
-        <h1 className="max-w-[11ch] text-[clamp(2.9rem,10.5vw,6.2rem)] [text-shadow:0_2px_28px_rgb(8_15_32/0.75)]">Every era. One field.</h1>
-        <p className="mt-5 max-w-[34ch] text-lg text-dim sm:text-xl">Play out games between {players.length} players from 1890 to today, built on what they really did.</p>
-        <div className="mt-7 flex flex-wrap gap-2.5">
-          <button className="btn btn-main px-7 text-lg" onClick={() => start('game')}>Play a game</button>
-          {openSeason && <button className="btn btn-line" onClick={() => go('season')}>Back to your season, {season.records[USER_TEAM]!.w}-{season.records[USER_TEAM]!.l}{isRegularSeasonOver(season) ? '' : `, day ${season.day}`}</button>}
-          {openSeries && wins && <button className="btn btn-line" onClick={() => go('series')}>Back to your series, {wins[0]}-{wins[1]}</button>}
+      <section className={`grid min-h-[calc(100svh-7.5rem)] grid-cols-1 content-center items-center gap-x-10 gap-y-5 pb-8 ${hasClip ? '' : 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]'}`}>
+        <HeroLogo />
+        <div className={`relative z-10 ${hasClip ? '' : 'lg:order-first'}`}>
+          <h1 className="text-[clamp(2.7rem,11.5vw,6.4rem)] leading-[0.95] [filter:drop-shadow(0_2px_14px_rgb(8_15_32/0.8))]"><span className="hero-line [--wait:0.95s]">Every era.</span> <span className="hero-line [--wait:1.07s]">One field.</span></h1>
+          <p className="hero-rise mt-4 max-w-[34ch] text-lg text-[#c9d6ef] [text-shadow:0_1px_14px_rgb(8_15_32/0.95)] sm:text-xl">Play out games between {players.length} players from 1890 to today, built on what they really did.</p>
+          <div className="hero-rise mt-6 flex flex-wrap gap-2.5">
+            <button className="btn btn-main px-7 text-lg max-sm:w-full" onClick={() => start('game')}>Play a game</button>
+            {openSeason && <button className="btn btn-line backdrop-blur-md" onClick={() => go('season')}>Back to your season, {season.records[USER_TEAM]!.w}-{season.records[USER_TEAM]!.l}{isRegularSeasonOver(season) ? '' : `, day ${season.day}`}</button>}
+            {openSeries && wins && <button className="btn btn-line backdrop-blur-md" onClick={() => go('series')}>Back to your series, {wins[0]}-{wins[1]}</button>}
+          </div>
         </div>
       </section>
-
-      <Exhibition />
 
       <nav aria-label="Ways to play" className="mt-4">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -45,20 +45,44 @@ export function Home() {
   );
 }
 
-/** A real game between the best of two eras, running on the front-page scoreboard. */
-function Exhibition() {
-  const game = useMemo(() => {
-    const rng = createRng(7);
-    const [a, b] = [PRESETS[0]!, PRESETS[3]!].map((p) => fillTeam(emptyTeam(p.label, "Sportsman's Park"), { rng, style: 'best', eras: p.eras })) as [ReturnType<typeof emptyTeam>, ReturnType<typeof emptyTeam>];
-    return simulateGame(a, b, { seed: 41 });
-  }, []);
-  const stops = useMemo(() => game.events.flatMap((e, i) => (e.kind === 'inning' ? [i] : [])).slice(1).concat(game.events.length), [game]);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [half, setHalf] = useState(still ? stops.length - 1 : 0);
+const SLAM: Keyframe[] = [
+  { transform: 'scale(1.75) rotate(-9deg)', filter: 'brightness(4) saturate(0.2)', opacity: 1, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
+  { transform: 'scale(0.88) rotate(3deg)', filter: 'brightness(1.8)', offset: 0.28, easing: 'ease-out' },
+  { transform: 'scale(1.06) rotate(-1.4deg)', filter: 'brightness(1.15)', offset: 0.55, easing: 'ease-in-out' },
+  { transform: 'scale(0.985) rotate(0.5deg)', filter: 'none', offset: 0.78 },
+  { transform: 'none', filter: 'none', opacity: 1 },
+];
+const LAUNCH: Keyframe[] = [
+  { transform: 'none', filter: 'none', easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },
+  { transform: 'scale(0.9) rotate(7deg) translateY(3%)', filter: 'brightness(1.9)', offset: 0.14, easing: 'ease-out' },
+  { transform: 'scale(1.05) rotate(-3deg)', filter: 'brightness(1.1)', offset: 0.45, easing: 'ease-in-out' },
+  { transform: 'none', filter: 'none' },
+];
+
+/** The logo takes part in the show behind it: pitches hit it, and home runs leave from it. */
+function HeroLogo() {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (half >= stops.length - 1) return;
-    const timer = setTimeout(() => setHalf(half + 1), 420);
-    return () => clearTimeout(timer);
-  }, [half, stops]);
-  return <Scoreboard {...boardAt(game.events, stops[half]!, { away: game.away.name, home: game.home.name })} />;
+    const el = box.current!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let landed = false;
+    const move = (kind: LogoMove) => {
+      landed = true;
+      el.style.opacity = '1';
+      if (calm) return;
+      el.animate(kind === 'slam' ? SLAM : LAUNCH, { duration: kind === 'slam' ? 720 : 560 });
+      const shine = el.querySelector('.logo-shine');
+      shine?.animate([{ backgroundPosition: '130% 0' }, { backgroundPosition: '-60% 0' }], { duration: 900, delay: kind === 'slam' ? 380 : 200, easing: 'ease-in-out' });
+    };
+    setHeroLogo({ el, move });
+    // If the stadium never loads, the logo still makes its entrance.
+    const late = setTimeout(() => { if (!landed) move('slam'); }, calm ? 0 : 1500);
+    return () => { clearTimeout(late); setHeroLogo(null); };
+  }, []);
+  return (
+    <div ref={box} style={{ opacity: 0 }} className={`relative aspect-[490/560] will-change-transform ${hasClip ? 'h-[min(24svh,12rem)] max-lg:mb-[14svh] lg:h-[min(42svh,21rem)]' : 'mx-auto h-[min(38svh,19rem)] lg:h-[min(64svh,31rem)]'}`}>
+      <img src={logo} alt="Baseball Legends" className="size-full object-contain drop-shadow-[0_18px_40px_rgb(0_0_0/0.65)]" />
+      <span aria-hidden className="logo-shine" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
+    </div>
+  );
 }
