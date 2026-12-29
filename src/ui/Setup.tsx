@@ -13,7 +13,8 @@ import {
 } from '../engine/teams';
 import { FIELD_SLOTS, RELIEF_SLOTS, STARTER_SLOTS, type Player, type Slot, type Team } from '../engine/types';
 import { useGame, type Mode } from '../store/game';
-import { Badge, Ballpark, ParkPhoto, Portrait } from './art';
+import { Badge, ParkPhoto, Portrait } from './art';
+import { Ballpark } from './Ballpark';
 import { Tabs } from './bits';
 import { PlayerPicker } from './PlayerPicker';
 import { goStep, STEPS, useStep, type Step } from './route';
@@ -258,9 +259,9 @@ function effect(factor: number): string {
 export function ParkFacts({ name }: { name: string }) {
   const { factors } = getStadium(name);
   return (
-    <dl className="grid gap-1 sm:grid-cols-2 sm:gap-x-4">
+    <dl className="grid grid-cols-4 gap-2">
       {([['Homers', factors.hr], ['Triples', factors.triple], ['Doubles', factors.double], ['Singles', factors.single]] as const).map(([label, f]) => (
-        <div key={label} className="flex items-baseline justify-between gap-2 sm:block"><dt className="text-dim">{label}</dt><dd className="num text-xl">{effect(f)}</dd></div>
+        <div key={label}><dt className="text-sm text-dim sm:text-base">{label}</dt><dd className="num text-lg sm:text-xl">{effect(f)}</dd></div>
       ))}
     </dl>
   );
@@ -275,15 +276,13 @@ function ParkGallery({ team, compact = false, onChange }: { team: Team; compact?
         <p className="text-dim">{compact ? 'Home park' : `Home of the ${team.name}`}</p>
         <p className="num text-3xl leading-tight">{chosen.name}</p>
         <ParkPhoto stadium={chosen} />
-        <div className="mt-3 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-4">
-          <Ballpark stadium={chosen} labels className="w-full" />
-          <ParkFacts name={chosen.name} />
-        </div>
+        <Ballpark stadium={chosen} labels className="mt-3 w-full rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a]" />
+        <div className="mt-3"><ParkFacts name={chosen.name} /></div>
       </div>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Choose a park">
         {stadiums.map((s) => (
           <li key={s.name}>
-            <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-plate/80 p-3 text-left transition-colors hover:bg-[#1b2b52] aria-pressed:bg-chalk aria-pressed:text-navy">
+            <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a] p-3 text-left ring-1 ring-rail transition-shadow hover:ring-2 hover:ring-chalk/50 aria-pressed:ring-3 aria-pressed:ring-stitch">
               <Ballpark stadium={s} className="w-full" />
               <span className="leading-tight font-semibold">{s.name}</span>
             </button>

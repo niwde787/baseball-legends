@@ -6,7 +6,8 @@ import { bonusDistance, champion, createDerby, DERBY_SIZES, derbyPool, MIN_HOMER
 import { createRng, randomSeed } from '../engine/rng';
 import { battingRating } from '../engine/teams';
 import type { Player, Stadium } from '../engine/types';
-import { Ballpark, polar, Portrait } from './art';
+import { Portrait } from './art';
+import { Ballpark, ground } from './Ballpark';
 import { TAGS, type FlightView, type Tag, type TagSpots } from './flightView';
 import { MvpCard } from './LiveGame';
 import { PlayerPicker } from './PlayerPicker';
@@ -260,7 +261,7 @@ function FlightStage({ stadium, homer, full, side, shots }: { stadium: Stadium; 
 
 /** For browsers without 3D: the same home runs on a flat drawing. */
 const FlatStage = ({ stadium, shots }: { stadium: Stadium; shots: Homer[] }) => (
-  <Ballpark stadium={stadium} className="mx-auto mt-10 w-full max-w-2xl p-3" top={530}>
-    {shots.map((h, i) => { const p = polar(h.distance, h.angle); return <circle key={i} cx={p.x} cy={p.y} r={8} fill={h.distance >= bonusDistance(stadium) ? 'var(--color-gold)' : '#f6f8fd'} stroke="#14273c" strokeWidth="2" />; })}
+  <Ballpark stadium={stadium} className="mx-auto mt-10 w-full max-w-2xl p-3">
+    {shots.map((h, i) => { const [cx, cy] = ground(h.distance, h.angle); return <circle key={i} cx={cx} cy={cy} r={6} fill={h.distance >= bonusDistance(stadium) ? 'var(--color-gold)' : '#f6f8fd'} stroke="#14273c" strokeWidth="2" />; })}
   </Ballpark>
 );

@@ -2,13 +2,12 @@ import * as THREE from 'three';
 import { bonusDistance, type Homer } from '../engine/derby';
 import { crossing, fly, wall, type Flight } from '../engine/flight';
 import type { Stadium } from '../engine/types';
+import { PARK } from './parkColors';
 
 export const TAGS = ['speed', 'launch', 'height', 'wall', 'distance'] as const;
 export type Tag = (typeof TAGS)[number];
 /** Where each number belongs on the canvas, in CSS pixels. `null` means it isn't up yet. */
 export type TagSpots = Record<Tag, { x: number; y: number } | null>;
-
-const COLORS = { track: '#0b1730', side: '#060d1d', grass: '#1f6b50', dirt: '#0f2036', line: '#dfe8fb', path: '#e8323f', far: '#ffcf5a', chalk: '#f6f8fd' };
 const SEGMENTS = 72;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 const flat = (color: string, more: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...more });
@@ -64,7 +63,7 @@ export class FlightView {
     this.park.add(mesh);
   }
 
-  private strip(a: [number, number], b: [number, number], width: number, y = 1.2, color = COLORS.line) {
+  private strip(a: [number, number], b: [number, number], width: number, y = 1.2, color = PARK.line) {
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
     const n = Math.hypot(dx, dz);
     const [px, pz] = [(-dz / n) * (width / 2), (dx / n) * (width / 2)];
@@ -82,25 +81,25 @@ export class FlightView {
     const [left, right] = [fence[0]!, fence.at(-1)!];
     const back = Array.from({ length: 13 }, (_, i): [number, number] => { const a = -Math.PI * (0.25 + (i / 12) * 0.5); return [62 * Math.cos(a), 62 * Math.sin(a)]; });
     const base: [number, number][] = [...fence.map((p) => grow(p, 9)), [right.x + 34, right.z - 34], ...back, [left.x - 34, left.z - 34]];
-    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(base.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 16, bevelEnabled: false }), [flat(COLORS.track), flat(COLORS.side)]);
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(base.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 16, bevelEnabled: false }), [flat(PARK.track), flat(PARK.side)]);
     slab.rotation.x = -Math.PI / 2;
     slab.position.y = -16;
     this.park.add(slab);
-    this.surface([[0, 0], ...fence.map((p) => grow(p, -15))], COLORS.grass, 0.5);
+    this.surface([[0, 0], ...fence.map((p) => grow(p, -15))], PARK.grass, 0.5);
     // Infield dirt: a 95-foot arc from the mound, cut off by the foul lines.
     const arc: [number, number][] = [];
     for (let a = -90; a <= 90; a += 4) { const t = (a * Math.PI) / 180; const [x, z] = [95 * Math.sin(t), 60.5 + 95 * Math.cos(t)]; if (Math.abs(x) <= z) arc.push([x, z]); }
-    this.surface([[0, 0], ...arc], COLORS.dirt, 0.8);
+    this.surface([[0, 0], ...arc], PARK.dirt, 0.8);
     const s = 63.6;
-    this.surface([[0, 9], [-s + 9, s], [0, 2 * s - 9], [s - 9, s]], COLORS.grass, 1.1);
-    this.disc(0, 60.5, 9, COLORS.dirt, 1.4);
-    this.disc(0, 0, 13, COLORS.dirt, 1.4);
+    this.surface([[0, 9], [-s + 9, s], [0, 2 * s - 9], [s - 9, s]], PARK.grass, 1.1);
+    this.disc(0, 60.5, 9, PARK.dirt, 1.4);
+    this.disc(0, 0, 13, PARK.dirt, 1.4);
     this.strip([0, 0], [left.x, left.z], 1.6, 1.7);
     this.strip([0, 0], [right.x, right.z], 1.6, 1.7);
-    for (const [x, z] of [[-s, s], [0, 2 * s], [s, s]] as const) this.disc(x, z, 3.2, COLORS.chalk, 1.9);
+    for (const [x, z] of [[-s, s], [0, 2 * s], [s, s]] as const) this.disc(x, z, 3.2, PARK.chalk, 1.9);
     this.buildWall();
     for (const p of [left, right]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 55, 6), flat(COLORS.far));
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 55, 6), flat(PARK.far));
       pole.position.copy(v3(p.x, 27, p.z));
       this.park.add(pole);
     }
@@ -110,7 +109,7 @@ export class FlightView {
     const positions: number[] = [];
     const colors: number[] = [];
     const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, shade: number) => {
-      const color = new THREE.Color(COLORS.chalk).multiplyScalar(shade);
+      const color = new THREE.Color(PARK.chalk).multiplyScalar(shade);
       for (const p of [a, b, c, a, c, d]) { positions.push(p.x, p.y, p.z); colors.push(color.r, color.g, color.b); }
     };
     const outer = (p: { x: number; z: number }) => { const n = Math.hypot(p.x, p.z); return { x: p.x * (1 + 6 / n), z: p.z * (1 + 6 / n) }; };
@@ -134,7 +133,7 @@ export class FlightView {
   }
 
   private buildBall() {
-    for (let i = 0; i < 9; i++) this.ball.add(new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 6 : 4.6 - i * 0.4, 16, 12), flat(COLORS.chalk, { transparent: i > 0, opacity: 0.7 - i * 0.065 })));
+    for (let i = 0; i < 9; i++) this.ball.add(new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 6 : 4.6 - i * 0.4, 16, 12), flat(PARK.chalk, { transparent: i > 0, opacity: 0.7 - i * 0.065 })));
     this.ball.visible = false;
   }
 
@@ -150,7 +149,7 @@ export class FlightView {
     });
     const index = Math.round(((cross?.index ?? last) / last) * SEGMENTS);
     const group = new THREE.Group();
-    const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), SEGMENTS, full ? 1.5 : 1.1, 5), flat(COLORS.chalk, { transparent: true, opacity: full ? 1 : 0.95 }));
+    const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), SEGMENTS, full ? 1.5 : 1.1, 5), flat(PARK.chalk, { transparent: true, opacity: full ? 1 : 0.95 }));
     const parts = [{ mesh: arc, per: 30 }];
     group.add(arc);
     if (full) {
@@ -163,7 +162,7 @@ export class FlightView {
         const n = Math.hypot(b.x - a.x, b.z - a.z) || 1;
         const [px, pz] = [(-(b.z - a.z) / n) * 4, ((b.x - a.x) / n) * 4];
         ground.push(a.x + px, 2.6, a.z + pz, b.x + px, 2.6, b.z + pz, b.x - px, 2.6, b.z - pz, a.x + px, 2.6, a.z + pz, b.x - px, 2.6, b.z - pz, a.x - px, 2.6, a.z - pz);
-        const color = new THREE.Color(i < index ? COLORS.path : COLORS.far);
+        const color = new THREE.Color(i < index ? PARK.path : PARK.far);
         for (let k = 0; k < 6; k++) tint.push(color.r, color.g, color.b);
       }
       const sheet = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(curtain, 3));
@@ -174,7 +173,7 @@ export class FlightView {
       parts.push({ mesh: veil as never, per: 6 }, { mesh: trail as never, per: 6 });
       group.add(trail, veil);
     }
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(full ? 7 : 6, 24), flat(homer.distance >= bonusDistance(this.stadium) ? COLORS.far : COLORS.chalk));
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(full ? 7 : 6, 24), flat(homer.distance >= bonusDistance(this.stadium) ? PARK.far : PARK.chalk));
     dot.rotation.x = -Math.PI / 2;
     dot.position.copy(points.at(-1)!).setY(3);
     group.add(dot);

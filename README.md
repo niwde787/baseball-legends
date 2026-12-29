@@ -38,7 +38,7 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
   - `series.ts`, `season.ts`, `derby.ts`, `odds.ts` and `projection.ts` build on those.
   - `data/players.ts` and `data/history.ts` are generated from the historical record. `data/stadiums.ts` and `data/teams.ts` are yours to edit.
   - `winChance.ts` works out how much each scoring play mattered. Its table, `data/runs.ts`, comes from `npx vite-node scripts/win_table.ts`.
-  - `flight.ts` flies a batted ball with gravity, drag and spin, after Alan Nathan's trajectory calculator. The home run derby uses it with each park's real wall heights, so every homer truly clears the wall. `src/ui/flightView.ts` draws it.
+  - `flight.ts` flies a batted ball with gravity, drag and spin, after Alan Nathan's trajectory calculator. The home run derby uses it with each park's real wall heights, so every homer truly clears the wall. `src/ui/flightView.ts` draws it, and `src/ui/Ballpark.tsx` draws the small still parks in the same style.
 - `src/ui/sound/` is the crowd and field noise. `cues.ts` decides what each play sounds like, and `scripts/make_sounds.py` made every sound from scratch, so there's nothing to license.
 - `src/store/` is saved state and what each button does.
 - `src/ui/` is the screens. `stadium.ts` is the three.js night stadium behind them: it plays with the logo on the front page and dims behind the game. Remove `<Backdrop>` from `App.tsx` and everything else still works.

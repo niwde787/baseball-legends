@@ -66,37 +66,3 @@ export function Badge({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 export const ParkPhoto = ({ stadium }: { stadium: Stadium }) => NO_PHOTO.has(stadium.name) ? null : <Picture key={stadium.name} path={`stadiums/JPG/${stadium.image}`} alt={stadium.name} className="mt-3 aspect-video w-full rounded-sm object-cover" fallback={null} />;
-
-// --- Ballparks, drawn from their real dimensions ----------------------------------------------------
-
-export const polar = (feet: number, degrees: number) => {
-  const a = (degrees * Math.PI) / 180;
-  return { x: feet * Math.sin(a), y: -feet * Math.cos(a) };
-};
-
-export function fencePath({ dimensions: d }: Stadium): string {
-  const points = [polar(d.left, -45), polar(d.leftCenter, -22.5), polar(d.center, 0), polar(d.rightCenter, 22.5), polar(d.right, 45)];
-  let path = `M0 0L${points[0]!.x} ${points[0]!.y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [p0, p1, p2, p3] = [points[Math.max(0, i - 1)]!, points[i]!, points[i + 1]!, points[Math.min(points.length - 1, i + 2)]!];
-    path += `C${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6} ${p2.x - (p3.x - p1.x) / 6} ${p2.y - (p3.y - p1.y) / 6} ${p2.x} ${p2.y}`;
-  }
-  return `${path}Z`;
-}
-
-export function Ballpark({ stadium, className, labels = false, children, top = 500 }: { stadium: Stadium; className?: string; labels?: boolean; children?: React.ReactNode; top?: number }) {
-  const { dimensions: d } = stadium;
-  const marks = [[d.left, -45], [d.leftCenter, -22.5], [d.center, 0], [d.rightCenter, 22.5], [d.right, 45]] as const;
-  return (
-    <svg viewBox={`-345 -${top} 690 ${top + 25}`} className={className} role="img" aria-label={`${stadium.name}: ${d.left} feet to left, ${d.center} to center, ${d.right} to right`}>
-      <path d={fencePath(stadium)} fill="#3f8157" stroke="#f6f1e2" strokeWidth="5" strokeLinejoin="round" />
-      <path d="M0 0L-67 -67A95 95 0 0 1 67 -67Z" fill="#b98556" transform="scale(1.45)" />
-      <path d="M0 0L-64 -64L0 -127L64 -64Z" fill="#3f8157" transform="translate(0 -6) scale(.93)" />
-      {labels && marks.map(([feet, angle]) => {
-        const p = polar(feet + 30, angle);
-        return <text key={angle} x={p.x} y={p.y + 8} textAnchor="middle" fontSize="34" className="num" fill="#f6f1e2">{feet}</text>;
-      })}
-      {children}
-    </svg>
-  );
-}
