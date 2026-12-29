@@ -2,6 +2,15 @@ import type { FirebaseOptions } from 'firebase/app';
 
 /**
  * Where online rooms live: the web app config from the Firebase console, which is safe to publish. What keeps rooms
- * private is `database.rules.json`. While this is null, the game runs without rooms and never mentions them.
+ * private is `database.rules.json`. If this is null, the game runs without rooms and never mentions them.
  */
-export const firebaseConfig: FirebaseOptions | null = null;
+export const firebaseConfig: FirebaseOptions | null = {
+  apiKey: 'AIzaSyCcMfSv5-m1lStxGFP_u5MtYvQmaw51op8',
+  authDomain: 'baseball-legends-69fbb.firebaseapp.com',
+  databaseURL: 'https://baseball-legends-69fbb-default-rtdb.firebaseio.com',
+  projectId: 'baseball-legends-69fbb',
+  appId: '1:430654720398:web:04939b913b705992fc7cdf',
+};
+
+/** Turn this on once Google is switched on under Authentication, Sign-in method, in the Firebase console. */
+export const googleSignIn = false;

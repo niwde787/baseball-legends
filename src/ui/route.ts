@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const SCREENS = ['home', 'setup', 'game', 'series', 'season', 'derby', 'lab', 'room'] as const;
+export const SCREENS = ['home', 'setup', 'game', 'series', 'season', 'derby', 'lab', 'room', 'records'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 const read = (): Screen => {

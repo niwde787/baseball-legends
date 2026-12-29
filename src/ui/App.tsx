@@ -9,11 +9,12 @@ import { go, useScreen, useStep, type Screen } from './route';
 import { SeasonScreen } from './SeasonScreen';
 import { SeriesScreen } from './SeriesView';
 import { Setup } from './Setup';
+import { RecordsScreen } from './RecordsScreen';
 import { RoomScreen } from './RoomScreen';
 import { sound } from './sound/player';
 import { useGame } from '../store/game';
 
-const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup, game: LiveGame, series: SeriesScreen, season: SeasonScreen, derby: DerbyScreen, lab: LabScreen, room: RoomScreen };
+const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup, game: LiveGame, series: SeriesScreen, season: SeasonScreen, derby: DerbyScreen, lab: LabScreen, room: RoomScreen, records: RecordsScreen };
 
 export function App() {
   const screen = useScreen();

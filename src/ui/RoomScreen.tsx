@@ -8,7 +8,9 @@ import { seriesMvp, seriesWinner, seriesWins, type Series } from '../engine/seri
 import { lineSummary } from '../engine/stats';
 import { battingRating, canAdd, isPitcherSlot, pitchingRating, rosterIds, slotRating, teamRating } from '../engine/teams';
 import { PITCHER_SLOTS, type Player, type Slot, type Team } from '../engine/types';
-import { cleanCode, createRoom, hasRooms, openRoom, roomLink, savedRoom, saveRoom, type RoomLine, type Trouble, type View } from '../net/rooms';
+import { hasRooms } from '../net/line';
+import { countGame, headToHead, reportGame, type Rival } from '../net/records';
+import { cleanCode, createRoom, openRoom, roomLink, savedRoom, saveRoom, type RoomLine, type Trouble, type View } from '../net/rooms';
 import { Badge, Portrait } from './art';
 import { Plate, Tabs } from './bits';
 import { holdFor, MvpCard, Playback } from './LiveGame';
@@ -50,7 +52,7 @@ function ChairForm({ rival, parkLabel, action, onDone, children }: { rival?: Cha
   };
   return (
     <form onSubmit={submit} className="glass space-y-5 rounded-2xl p-4 sm:p-5">
-      <label className="block"><span className="mb-1 block font-semibold">Your name</span><input className="field" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
+      <label className="block"><span className="mb-1 block font-semibold">Your name</span><input className="field" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><span className="mt-1 block text-sm text-dim">Everyone can see it on the leaderboard, so a nickname is fine.</span></label>
       <div>
         <p className="mb-2 font-semibold" id="room-team">Your team: {team}</p>
         <div className="grid grid-cols-5 gap-1.5" role="group" aria-labelledby="room-team">
@@ -83,7 +85,7 @@ function Doorway() {
   const back = savedRoom();
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div><h1 className="text-4xl sm:text-5xl">Play a friend</h1><p className="mt-2 max-w-[56ch] text-lg text-dim">Draft against each other, one player at a time. Then watch the same game together on both phones.</p></div>
+      <div><h1 className="text-4xl sm:text-5xl">Play a friend</h1><p className="mt-2 max-w-[56ch] text-lg text-dim">Draft against each other, one player at a time. Then watch the same game together on both phones.</p><button className="btn btn-line mt-4" onClick={() => go('records')}>Leaderboard and your record</button></div>
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section aria-labelledby="new-room" className="lg:order-1">
           <h2 id="new-room" className="mb-2 text-2xl">Start a room</h2>
@@ -165,7 +167,7 @@ function Seated({ code, view, mine, line, up }: { code: string; view: View; mine
       {!rival ? <Waiting code={code} />
         : state.phase === 'lobby' ? <Lobby rival={rival} onStart={() => act((s) => (s.phase === 'lobby' ? moves.start() : null))} />
         : state.phase === 'draft' ? <Draft key={state.match} room={room} state={state} mine={mine} rival={rival} now={line.now} act={act} />
-        : <Together state={state} mine={mine} rival={rival} now={line.now} act={act} />}
+        : <Together code={code} room={room} state={state} mine={mine} rival={rival} now={line.now} act={act} />}
     </div>
   );
 }
@@ -358,7 +360,7 @@ function Sheet({ title, team, slots, fresh = null, onOpen }: { title: string; te
 
 // --- The game -----------------------------------------------------------------------------------
 
-function Together({ state, mine, rival, now, act }: { state: RoomState; mine: Seat; rival: Chair; now: () => number; act: Act }) {
+function Together({ code, room, state, mine, rival, now, act }: { code: string; room: Room; state: RoomState; mine: Seat; rival: Chair; now: () => number; act: Act }) {
   const series = useMemo(() => roomSeries(state), [state]);
   const next = state.games.length + 1;
   const ready = (
@@ -375,7 +377,7 @@ function Together({ state, mine, rival, now, act }: { state: RoomState; mine: Se
       </div>
     );
   }
-  return <SharedGame key={`${state.match}:${state.games.length}`} state={state} series={series} mine={mine} rival={rival} now={now} act={act} ready={ready} />;
+  return <SharedGame key={`${state.match}:${state.games.length}`} code={code} room={room} state={state} series={series} mine={mine} rival={rival} now={now} act={act} ready={ready} />;
 }
 
 function ReadyButton({ waiting, rivalReady, rival, label, onReady }: { waiting: boolean; rivalReady: boolean; rival: string; label: string; onReady: () => void }) {
@@ -387,7 +389,7 @@ function ReadyButton({ waiting, rivalReady, rival, label, onReady }: { waiting: 
   );
 }
 
-function SharedGame({ state, series, mine, rival, now, act, ready }: { state: RoomState; series: Series; mine: Seat; rival: Chair; now: () => number; act: Act; ready: ReactNode }) {
+function SharedGame({ code, room, state, series, mine, rival, now, act, ready }: { code: string; room: Room; state: RoomState; series: Series; mine: Seat; rival: Chair; now: () => number; act: Act; ready: ReactNode }) {
   const { result } = series.games.at(-1)!;
   const { events } = result;
   const { tape } = state.games.at(-1)!;
@@ -410,6 +412,26 @@ function SharedGame({ state, series, mine, rival, now, act, ready }: { state: Ro
   }, [events, tape, now]);
 
   const done = shown >= events.length;
+  // Both phones already know how this game comes out, so they agree on it now. It's added to the records at the end.
+  const [report] = useState(() => ({ code, room, state, mine }));
+  const [resultId, setResultId] = useState<string | null>(null);
+  useEffect(() => { reportGame(report.code, report.room, report.state, report.mine).then(setResultId, () => { /* it won't count */ }); }, [report]);
+  const [versus, setVersus] = useState<Rival | null>(null);
+  useEffect(() => {
+    if (!done || !resultId) return;
+    let gone = false;
+    const { [mine]: me, [otherSeat(mine)]: them } = report.room.seats;
+    // The other phone may not have reported yet, so this looks again a moment later.
+    const count = async (again: boolean) => {
+      await countGame(resultId);
+      const record = await headToHead(me!, them!);
+      if (gone) return;
+      setVersus(record);
+      if (again) setTimeout(() => { if (!gone) void count(false).catch(() => { /* next time */ }); }, 2500);
+    };
+    void count(true).catch(() => { /* it gets counted the next time either player opens the leaderboard */ });
+    return () => { gone = true; };
+  }, [done, resultId, report, mine]);
   const setPlaying = (on: boolean) => act(() => (on ? moves.play : moves.hold)(at.current, tape.speed));
   const setSpeed = (speed: number) => act(() => (tape.playing ? moves.play : moves.hold)(at.current, speed));
   const who = tape.by === mine ? 'You' : rival.name;
@@ -429,6 +451,7 @@ function SharedGame({ state, series, mine, rival, now, act, ready }: { state: Ro
         actions={(
           <div className="space-y-4">
             {mvp && <MvpCard title="Series MVP" playerId={mvp.playerId} detail={lineSummary(mvp.line)} />}
+            {versus && <p role="status" className="text-lg">{versus.w === versus.l ? `You and ${rival.name} are even at ${versus.w}-${versus.l}.` : versus.w > versus.l ? `You lead ${rival.name} ${versus.w}-${versus.l}.` : `${rival.name} leads you ${versus.l}-${versus.w}.`} <button className="min-h-11 underline underline-offset-4" onClick={() => go('records')}>See the leaderboard</button></p>}
             {over || state.kind === 'single' ? <Again state={state} mine={mine} rival={rival} act={act} /> : ready}
           </div>
         )}

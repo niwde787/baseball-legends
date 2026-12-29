@@ -79,3 +79,11 @@ Two people share a room by code or link, draft against each other, and watch the
 Until step 3 the game runs without rooms and doesn't mention them.
 
 A room is only a list of moves. `src/engine/room.ts` replays it, so both phones reach the same draft and the same game without sending any plays. Rooms hold two display names, team names and ballparks, and no email addresses. Only the two players can read a room once it's full, and nobody can list rooms.
+
+### Records and the leaderboard
+
+`src/net/records.ts` keeps wins and losses against friends. Both phones report how a game comes out the moment it starts, and it only counts if they agree. The rules make sure a game is counted once, for both players at the same time, and at most 14 times a day between the same two people. Someone with two devices can still play themselves, and no rule can stop that.
+
+The rules come from `scripts/make_rules.mjs`. After changing it, run `node scripts/make_rules.mjs` and paste `database.rules.json` into the console again.
+
+To offer Google sign-in, turn it on in the Firebase console, add the site's address under Authentication, Settings, Authorized domains, and set `googleSignIn` in `src/net/config.ts`.
