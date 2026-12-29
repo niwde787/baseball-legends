@@ -5,6 +5,7 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, GripVertical, Plus, X } from 'lucid
 import { useCallback, useMemo, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
 import { getStadium, stadiums } from '../engine/data/stadiums';
+import { identities } from '../engine/data/teams';
 import { createRng, randomSeed } from '../engine/rng';
 import { careerAverage, careerEra, formatRate } from '../engine/stats';
 import {
@@ -144,6 +145,14 @@ function TeamPanel({ single, step, team, role, taken: rival, onChange }: { singl
 
       {step === 'lineup' && (
         <div className="mb-4">
+          <p className="mb-2 text-dim">Pick a team, or type your own name above.</p>
+          <div className="mb-4 grid grid-cols-5 gap-1.5" role="group" aria-label="Teams">
+            {identities.map(({ name }) => (
+              <button key={name} aria-label={name} title={name} aria-pressed={name === team.name} disabled={name === rival.name} onClick={() => onChange({ ...team, name })} className="grid place-items-center rounded-xl bg-plate/80 py-2 ring-inset transition-colors hover:bg-[#1b2b52] aria-pressed:bg-stitch/25 aria-pressed:ring-2 aria-pressed:ring-stitch disabled:opacity-25">
+                <Badge name={name} size={44} />
+              </button>
+            ))}
+          </div>
           <p className="mb-2 text-dim">Start from a full roster, or pick your own.</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Quick teams">
             {PRESETS.map((p) => <button key={p.id} className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(fill(blank, 'best', p.eras))}>{p.label}</button>)}

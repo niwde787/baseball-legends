@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { getPlayer } from '../engine/data/players';
 import { getStadium } from '../engine/data/stadiums';
+import { identities } from '../engine/data/teams';
 import { simulateGame } from '../engine/game';
 import { createRng, randomSeed } from '../engine/rng';
 import { createSeason, finalists, isRegularSeasonOver, playDay, playFixture, userFixture, type Season } from '../engine/season';
@@ -39,8 +40,11 @@ interface State {
 
 function starterTeams(): [Team, Team] {
   const rng = createRng(1);
-  const golden = fillTeam(emptyTeam('Bisons', "Sportsman's Park"), { rng, style: 'best', eras: PRESETS[0]!.eras });
-  return [golden, fillTeam(emptyTeam('Owls', 'Dodger Stadium'), { rng, style: 'best', eras: PRESETS[3]!.eras, taken: rosterIds(golden) })];
+  // Two different clubs meet the first time someone opens the game.
+  const first = Math.floor(Math.random() * identities.length);
+  const second = (first + 1 + Math.floor(Math.random() * (identities.length - 1))) % identities.length;
+  const golden = fillTeam(emptyTeam(identities[first]!.name, "Sportsman's Park"), { rng, style: 'best', eras: PRESETS[0]!.eras });
+  return [golden, fillTeam(emptyTeam(identities[second]!.name, 'Dodger Stadium'), { rng, style: 'best', eras: PRESETS[3]!.eras, taken: rosterIds(golden) })];
 }
 
 /** Saving is a convenience. If the browser blocks storage or runs out of room, the game carries on. */
