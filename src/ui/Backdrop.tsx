@@ -14,7 +14,7 @@ export function setHeroLogo(next: typeof logo) { logo = next; }
  * Film for the front page, made by scripts/make_hero.py: a wide cut, a tall one for phones, and the seconds where
  * something is hit. Without the src/ui/hero folder, the drawn stadium plays instead.
  */
-const film = import.meta.glob<string>('./hero/*.mp4', { eager: true, query: '?url', import: 'default' });
+const film = import.meta.glob<string>('./hero/{wide,tall}.mp4', { eager: true, query: '?url', import: 'default' });
 const cues = Object.values(import.meta.glob<{ slam: number[]; kick: number[] }>('./hero/hits.json', { eager: true, import: 'default' }))[0] ?? { slam: [], kick: [] };
 export const hasClip = './hero/wide.mp4' in film && './hero/tall.mp4' in film;
 
