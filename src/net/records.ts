@@ -1,6 +1,7 @@
 import { roomSeries, seatOf, type Room, type RoomState, type Seat } from '../engine/room';
 import { seriesWinner } from '../engine/series';
 import { denied, getLine, inTime } from './line';
+import { forgetEmail, keepEmail, looksRight, myEmail, newOwner, removeEmail } from './email';
 import { saveRoom } from './rooms';
 
 /**
@@ -127,6 +128,8 @@ export async function loadBoard(): Promise<Board> {
   ]);
   // Someone may have opened the link in their email since last time.
   if (login.currentUser?.email && !login.currentUser.emailVerified) await login.currentUser.reload().catch(() => { /* next time */ });
+  // The address someone signs in with is the one to keep.
+  if (login.currentUser?.email) keepEmail(login.currentUser.email);
   const rows = Object.entries((all.val() ?? {}) as Record<string, Tally>).map(([who, t]) => ({ uid: who, ...t }));
   return { uid, account: login.currentUser?.isAnonymous === false ? login.currentUser.email ?? 'Google' : null, withPassword: login.currentUser?.providerData.some((p) => p.providerId === 'password') ?? false, confirmed: login.currentUser?.emailVerified ?? false, me: mine.val() as Tally | null, rows, past, rivals };
 }
@@ -143,7 +146,7 @@ export async function eraseMe(): Promise<void> {
 
 /**
  * Ties the record on this phone to a Google account. If that account already has a record from another phone, this phone
- * switches to it. The email stays with Firebase's sign-in and is never written to the database.
+ * switches to it.
  */
 export async function keepWithGoogle(): Promise<'kept' | 'switched' | 'closed'> {
   const { auth, login } = await getLine();
@@ -156,7 +159,10 @@ export async function keepWithGoogle(): Promise<'kept' | 'switched' | 'closed'> 
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'closed';
     const credential = code === 'auth/credential-already-in-use' ? auth.GoogleAuthProvider.credentialFromError(error as Parameters<typeof auth.GoogleAuthProvider.credentialFromError>[0]) : null;
     if (!credential) throw error;
-    await auth.signInWithCredential(login, credential);
+    const before = myEmail();
+    if (before) await removeEmail().catch(() => { /* it goes with the old record */ });
+    const { user } = await auth.signInWithCredential(login, credential);
+    newOwner(user.email ?? before);
     saveRoom('');
     return 'switched';
   }
@@ -177,12 +183,9 @@ async function tried(work: () => Promise<unknown>): Promise<Snag | null> {
   try { await inTime(work()); return null; } catch (error) { return SNAGS[(error as { code?: string }).code ?? ''] ?? 'other'; }
 }
 
-/** Catches a missing ending, like ana@gmail, which browsers let through. */
-const looksRight = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(email);
-
 /**
- * Ties the record on this phone to an email address and password. Firebase keeps both, and the address is never written to
- * the database. The email it sends only checks that the address was typed right, so a forgotten password can be reset.
+ * Ties the record on this phone to an email address and password. Firebase keeps the password where nobody can read it.
+ * The email it sends only checks that the address was typed right, so a forgotten password can be reset.
  */
 export async function keepWithEmail(email: string, password: string): Promise<Snag | null> {
   if (!looksRight(email)) return 'email';
@@ -207,8 +210,11 @@ export async function changeEmail(email: string): Promise<Snag | null> {
 /** Switches this phone to a record saved from another one. The page has to load again afterward, as somebody else. */
 export async function signInWithEmail(email: string, password: string): Promise<Snag | null> {
   const { auth, login } = await getLine();
+  const [before, uid] = [myEmail(), login.currentUser?.uid];
+  // Whoever this device was won't be back, so their email shouldn't stay behind.
+  if (before && login.currentUser?.isAnonymous) await removeEmail().catch(() => { /* never got there */ });
   const snag = await tried(() => auth.signInWithEmailAndPassword(login, email, password));
-  if (!snag) saveRoom('');
+  if (login.currentUser?.uid === uid) { if (before) keepEmail(before); } else { newOwner(email); saveRoom(''); }
   return snag;
 }
 export async function resetPassword(email: string): Promise<Snag | null> {
@@ -218,6 +224,7 @@ export async function resetPassword(email: string): Promise<Snag | null> {
 export async function signOut(): Promise<void> {
   const { auth, login } = await getLine();
   await auth.signOut(login);
+  forgetEmail();
   saveRoom('');
 }
 
@@ -228,7 +235,9 @@ export async function deleteAccount(): Promise<'done' | 'stale'> {
   const { authTime } = await user.getIdTokenResult(true);
   if (Date.now() - Date.parse(authTime) > 4 * 60_000) return 'stale';
   await eraseMe();
+  await removeEmail().catch(() => { /* it was never sent */ });
   await inTime(user.delete());
+  forgetEmail();
   saveRoom('');
   return 'done';
 }

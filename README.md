@@ -97,7 +97,9 @@ A room is only a list of moves. `src/engine/room.ts` replays it, so both phones 
 
 The rules come from `scripts/make_rules.mjs`. After changing it, run `node scripts/make_rules.mjs` and paste `database.rules.json` into the console again.
 
-A record starts out tied to one phone. Players can save it with an email address and password, or with Google, and pick it up on another device. Firebase Authentication keeps the addresses and passwords. They never go in the database.
+The game asks for an email before the first game (`src/ui/Welcome.tsx`). It's kept in the database under `emails`, next to the id that player's record uses, and shows in the Firebase console under Realtime Database. The rules let no other player read it. A player can remove it on the Leaderboard screen.
+
+A record starts out tied to one phone. Players can save it with an email address and password, or with Google, and pick it up on another device. Firebase Authentication keeps the passwords, and nobody can read them.
 
 To offer email, turn on **Email/Password** under Authentication, Sign-in method, and set `emailSignIn` in `src/net/config.ts`. Leave the email link option off: the free plan only sends 5 of those a day.
 

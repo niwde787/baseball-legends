@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { myEmail, removeEmail } from '../net/email';
 import { emailSignIn, googleSignIn } from '../net/config';
 import { LOCAL } from '../net/line';
 import { changeEmail, confirmEmail, deleteAccount, games, keepWithEmail, keepWithGoogle, MIN_PASSWORD, resetPassword, signInWithEmail, signOut, type Board, type Snag } from '../net/records';
@@ -8,7 +9,7 @@ type Way = 'new' | 'in';
 const SNAGS: Readonly<Record<Snag, string>> = {
   stale: 'To be safe, sign out and sign back in first. Then try that again.',
   taken: 'That email already has a record. Sign in to use it here.',
-  wrong: 'That email and password don’t match a saved record. If you saved yours with Google, use the Google button.',
+  wrong: 'That email and password don’t match a saved record. If you saved yours with Google, use Google on the Leaderboard screen.',
   email: 'Check the email address. Something in it isn’t right.',
   password: `Use a password with at least ${MIN_PASSWORD} characters.`,
   often: 'Too many tries for now. Wait a few minutes, then try again.',
@@ -25,7 +26,7 @@ export function Account({ board, onNote, onChange }: { board: Board; onNote: (te
   const { account, withPassword, confirmed, me } = board;
   if (account) return (
     <div>
-      <p>Saved to <span className="font-semibold break-all">{account}</span>. <span className="text-dim">Only you can see this.</span></p>
+      <p>Saved to <span className="font-semibold break-all">{account}</span>. <span className="text-dim">Other players can’t see it.</span></p>
       {!confirmed && <p className="mt-2 max-w-[60ch] text-dim">We emailed you a link to confirm the address. Open it so you can reset your password if you ever forget it. If it isn’t there, check your spam.</p>}
       <div className="mt-1 flex flex-wrap gap-x-5">
         {!confirmed && <button className={link} disabled={busy} onClick={() => run(async () => { const snag = await confirmEmail(); onNote(snag ? SNAGS[snag] : 'Sent. It can take a minute to arrive.'); })}>Send the link again</button>}
@@ -46,25 +47,28 @@ export function Account({ board, onNote, onChange }: { board: Board; onNote: (te
   );
   const google = googleSignIn || LOCAL;
   if (!emailSignIn && !google) return <p className="text-dim">Your record belongs to this phone and browser.</p>;
-  if (way) return <EmailForm key={way} way={way} losing={me ? games(me) : 0} onWay={setWay} onNote={onNote} onSaved={() => { setWay(null); onChange(); }} />;
+  if (way) return <EmailForm key={way} way={way} losing={me ? games(me) : 0} onWay={setWay} onSaved={() => { setWay(null); onNote('Your record is saved. Sign in with this email on any device to pick it up.'); onChange(); }} />;
   return (
     <div>
-      <p className="max-w-[60ch] text-dim">{me ? 'Your record is only on this device. Save it to keep it if you change phones or clear your browser.' : 'Save your spot now and your wins will follow you to any device.'}</p>
+      <p>Playing as <span className="font-semibold break-all">{myEmail()}</span>. <button className={link} disabled={busy} onClick={() => {
+        if (confirm('Remove this email? The game will ask for one again before you play.')) void run(async () => { await removeEmail(); location.reload(); });
+      }}>Remove or change it</button></p>
+      <p className="mt-1 max-w-[60ch] text-dim">Add a password to use {me ? 'this record' : 'your record'} on another device, or to keep it if you clear your browser.</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        {emailSignIn && <button className="btn btn-main" onClick={() => { onNote(null); setWay('new'); }}>Save with email</button>}
+        {emailSignIn && <button className="btn btn-main" onClick={() => { onNote(null); setWay('new'); }}>Add a password</button>}
         {google && <button className="btn btn-line" disabled={busy} onClick={() => run(async () => {
           const how = await keepWithGoogle();
           if (how === 'switched') location.reload();
           if (how === 'kept') { onNote('Your record is saved to your Google account.'); onChange(); }
-        })}>Save with Google</button>}
-        {emailSignIn && <button className={link} onClick={() => { onNote(null); setWay('in'); }}>Already saved one? Sign in</button>}
+        })}>Use Google instead</button>}
+        {emailSignIn && <button className={link} onClick={() => { onNote(null); setWay('in'); }}>Already added one? Sign in</button>}
       </div>
     </div>
   );
 }
 
-function EmailForm({ way, losing, onWay, onNote, onSaved }: { way: Way; losing: number; onWay: (way: Way | null) => void; onNote: (text: string | null) => void; onSaved: () => void }) {
-  const [email, setEmail] = useState('');
+export function EmailForm({ way, losing, onlyThis = false, onWay, onSaved }: { way: Way; losing: number; /** There's no switching to the other form. */ onlyThis?: boolean; onWay: (way: Way | null) => void; onSaved: () => void }) {
+  const [email, setEmail] = useState(myEmail);
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,13 +83,13 @@ function EmailForm({ way, losing, onWay, onNote, onSaved }: { way: Way; losing: 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const address = email.trim();
-    if (making) void attempt(() => keepWithEmail(address, password), () => { onNote('Your record is saved. Sign in with this email on any device to pick it up.'); onSaved(); });
+    if (making) void attempt(() => keepWithEmail(address, password), onSaved);
     else void attempt(() => signInWithEmail(address, password), () => location.reload());
   };
   return (
-    <form onSubmit={submit} className="max-w-md space-y-3" aria-label={making ? 'Save with email' : 'Sign in'}>
-      <h3 className="text-xl font-bold">{making ? 'Save your record with email' : 'Sign in to your record'}</h3>
-      {!making && losing > 0 && <p className="text-dim">This device has a record of its own, {losing} {losing === 1 ? 'game' : 'games'}. It won’t be added to the one you sign in to, and you won’t be able to get back to it. To keep it, save it with a different email first.</p>}
+    <form onSubmit={submit} className="max-w-md space-y-3" aria-label={making ? 'Add a password' : 'Sign in'}>
+      <h3 className="text-xl font-bold">{making ? 'Add a password to your record' : 'Sign in to your record'}</h3>
+      {!making && losing > 0 && <p className="text-dim">This device has a record of its own, {losing} {losing === 1 ? 'game' : 'games'}. It won’t be added to the one you sign in to, and you won’t be able to get back to it. To keep it, add a password to it with a different email first.</p>}
       {!making && savedRoom() && <p className="text-dim">You’ll lose your seat in your friend’s game.</p>}
       <label className="block"><span className="mb-1 block font-semibold">Email</span><input className="field" type="email" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <div>
@@ -102,7 +106,7 @@ function EmailForm({ way, losing, onWay, onNote, onSaved }: { way: Way; losing: 
         <button type="button" className="btn btn-line" disabled={busy} onClick={() => onWay(null)}>Cancel</button>
       </div>
       <div className="flex flex-wrap gap-x-5">
-        <button type="button" className={link} onClick={() => onWay(making ? 'in' : 'new')}>{making ? 'Already saved one? Sign in' : 'Save this device’s record instead'}</button>
+        {!onlyThis && <button type="button" className={link} onClick={() => onWay(making ? 'in' : 'new')}>{making ? 'Already added one? Sign in' : 'Add a password to this record instead'}</button>}
         {!making && <button type="button" className={link} disabled={busy} onClick={() => {
           if (!email.trim()) { setTrouble('Type your email first, then tap this again.'); return; }
           void attempt(() => resetPassword(email.trim()), () => setTrouble('If that email has a record, a link to choose a new password is on its way. Check your spam too.'));

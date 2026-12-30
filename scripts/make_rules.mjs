@@ -129,4 +129,14 @@ const mine = {
   },
 };
 
-writeFileSync(new URL('../database.rules.json', import.meta.url), `${JSON.stringify({ rules: { rooms, results, players, pairs, mine } }, null, 2)}\n`);
+/** The email each player gives. Only they can read it here, and whoever runs the game sees it in the console. */
+const emails = {
+  $uid: {
+    '.read': 'auth != null && $uid === auth.uid', '.write': 'auth != null && $uid === auth.uid',
+    '.validate': "newData.hasChildren(['email', 'at'])",
+    email: { '.validate': "newData.isString() && newData.val().length <= 120 && newData.val().matches(/^[^ @]+@[^ @]+[.][^ @.]+$/)" },
+    at: { '.validate': 'newData.val() === now' }, $other: nothingElse,
+  },
+};
+
+writeFileSync(new URL('../database.rules.json', import.meta.url), `${JSON.stringify({ rules: { rooms, results, players, pairs, mine, emails } }, null, 2)}\n`);
