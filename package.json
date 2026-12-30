@@ -1,7 +1,7 @@
 {
   "name": "baseball-legends",
   "private": true,
-  "version": "5.10.1",
+  "version": "5.11.0",
   "type": "module",
   "engines": {
     "node": ">=22"

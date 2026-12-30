@@ -6,7 +6,7 @@ import { HowScreen } from './HowScreen';
 import { LabScreen } from './LabScreen';
 import { LiveGame } from './LiveGame';
 import logo from './logo.webp';
-import { go, useScreen, useStep, type Screen } from './route';
+import { go, useChair, useScreen, useStep, type Screen } from './route';
 import { SeasonScreen } from './SeasonScreen';
 import { SeriesScreen } from './SeriesView';
 import { Setup } from './Setup';
@@ -20,9 +20,10 @@ const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup
 export function App() {
   const screen = useScreen();
   const step = useStep();
+  const chair = useChair();
   const soundOn = useGame((s) => s.sound);
   const View = SCREEN[screen];
-  useEffect(() => { scrollTo(0, 0); }, [screen, step]);
+  useEffect(() => { scrollTo(0, 0); }, [screen, step, chair]);
   useEffect(() => sound.listen(), []);
   useEffect(() => { sound.setOn(soundOn); }, [soundOn]);
   return (

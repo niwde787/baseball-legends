@@ -98,4 +98,4 @@
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; } }
 
 /* The bar with the Next button. Lifted clear of the toolbar strip, it fades out below instead of ending in a slab. */
-.dock { background: linear-gradient(transparent, rgb(8 15 32 / 0.92) 1.5rem, rgb(8 15 32 / 0.96)); }
+.dock { background: linear-gradient(transparent, rgb(8 15 32 / 0.98) 1.6rem); }

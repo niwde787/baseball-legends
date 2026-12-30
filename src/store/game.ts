@@ -7,7 +7,7 @@ import { simulateGame } from '../engine/game';
 import { createRng, randomSeed } from '../engine/rng';
 import { createSeason, finalists, isRegularSeasonOver, playDay, playFixture, userFixture, type Season } from '../engine/season';
 import { playNext, seriesWinner, type Series } from '../engine/series';
-import { emptyTeam, fillTeam, PRESETS, rosterIds } from '../engine/teams';
+import { emptyTeam, fillTeam, makeRoom, PRESETS, rosterIds } from '../engine/teams';
 import type { GameResult, Team } from '../engine/types';
 import { go } from '../ui/route';
 
@@ -17,7 +17,12 @@ export interface Live { result: GameResult; from: LiveFrom; title: string }
 
 interface State {
   mode: Mode;
+  /** Yours, then the opponent's. */
   teams: [Team, Team];
+  /** Which of them is the home team. */
+  host: 0 | 1;
+  /** Teams you've finished with. The opponent opens once yours is locked in, and the field once both are. */
+  locked: [boolean, boolean];
   series: Series | null;
   season: Season | null;
   /** The championship at the end of a season. Its two teams come from `season.teams`. */
@@ -25,9 +30,11 @@ interface State {
   live: Live | null;
   sound: boolean;
   setSound: (on: boolean) => void;
+  /** Starts setting up from the top. Your saved teams stay as they were. */
   setMode: (mode: Mode) => void;
   setTeam: (index: 0 | 1, team: Team) => void;
-  swapTeams: () => void;
+  setHost: (host: 0 | 1) => void;
+  lockIn: (index: 0 | 1) => void;
   playGame: () => void;
   startSeries: () => void;
   advanceSeries: (kind: 'series' | 'playoffs', how: 'watch' | 'sim' | 'rest') => void;
@@ -69,6 +76,8 @@ export const useGame = create<State>()(
     (set, get) => ({
       mode: 'game',
       teams: starterTeams(),
+      host: 0,
+      locked: [false, false],
       series: null,
       season: null,
       playoffs: null,
@@ -76,19 +85,30 @@ export const useGame = create<State>()(
       sound: true,
       setSound: (sound) => set({ sound }),
 
-      setMode: (mode) => set({ mode }),
-      setTeam: (index, team) => set(({ teams }) => ({ teams: index === 0 ? [team, teams[1]] : [teams[0], team] })),
-      swapTeams: () => set(({ teams }) => ({ teams: [teams[1], teams[0]] })),
+      setMode: (mode) => set({ mode, locked: [false, false] }),
+      setTeam: (index, team) => set(({ teams }) => {
+        if (index === 1) return { teams: [teams[0], team] };
+        const rival = makeRoom(teams[1], team, createRng(randomSeed()));
+        return { teams: [team, rival.name === team.name ? { ...rival, name: identities.find((i) => i.name !== team.name)!.name } : rival] };
+      }),
+      lockIn: (index) => set(({ locked }) => ({ locked: index === 0 ? [true, locked[1]] : [locked[0], true] })),
+      // A single game keeps the field you picked, whoever bats last.
+      setHost: (host) => set(({ teams, host: before, mode }) => {
+        if (mode !== 'game' || host === before) return { host };
+        const moved = { ...teams[host], stadium: teams[before].stadium };
+        return { host, teams: host === 0 ? [moved, teams[1]] : [teams[0], moved] };
+      }),
 
       playGame: () => {
-        const [away, home] = get().teams;
+        const { teams, host } = get();
+        const [away, home] = [teams[host === 0 ? 1 : 0], teams[host]];
         const seed = randomSeed();
         set({ live: { from: 'game', title: `${away.name} at ${home.name}`, result: simulateGame(away, home, { seed, rotation: { away: seed % 6, home: (seed >> 4) % 6 } }) } });
         go('game');
       },
 
       startSeries: () => {
-        set(({ teams }) => ({ series: { teams, length: 7, games: [] } }));
+        set(({ teams, host }) => ({ series: { teams: host === 0 ? teams : [teams[1], teams[0]], length: 7, games: [] } }));
         go('series');
       },
 
@@ -146,7 +166,7 @@ export const useGame = create<State>()(
       // Stats gained steals and hit batters in version 2, so older seasons can't continue. Your teams carry over.
       migrate: (saved, version) => (version < 2 ? { mode: (saved as State).mode, teams: (saved as State).teams } : saved) as State,
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ mode, teams, series, season, playoffs, sound }) => ({ mode, teams, series, season, playoffs, sound }),
+      partialize: ({ mode, teams, host, locked, series, season, playoffs, sound }) => ({ mode, teams, host, locked, series, season, playoffs, sound }),
       merge: (saved, current) => {
         const data = (saved ?? {}) as Partial<State>;
         const everyTeam = [...(data.teams ?? []), ...(data.series?.teams ?? []), ...(data.season?.teams ?? []), ...(data.playoffs?.series.teams ?? [])];

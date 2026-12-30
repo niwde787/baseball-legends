@@ -119,6 +119,19 @@ export function fillTeam(team: Team, { rng, taken = new Set(), style, eras }: Fi
   return result.order.length === 9 ? { ...result, order: suggestOrder(result) } : result;
 }
 
+/**
+ * You pick first, so anyone you take leaves the other team. His spot goes to the best man left from the same time, and
+ * nothing else about that team changes.
+ */
+export function makeRoom(rival: Team, mine: Team, rng: Rng): Team {
+  const taken = rosterIds(mine);
+  const lost = ALL_SLOTS.filter((slot) => taken.has(rival.roster[slot] ?? -1));
+  if (!lost.length) return rival;
+  const eras = [...new Set(lost.map((slot) => getPlayer(rival.roster[slot]!).era))];
+  const full = fillTeam(lost.reduce(remove, rival), { rng, taken, style: 'best', eras });
+  return lost.reduce((team, slot) => (full.roster[slot] === undefined ? remove(team, slot) : assign(team, slot, full.roster[slot])), rival);
+}
+
 /** Batting order by role: get on base at the top, the best bats at 2 to 4, and the weakest last. */
 export function suggestOrder(team: Team): number[] {
   const remaining = FIELD_SLOTS.flatMap((slot) => team.roster[slot] ?? []).map((id) => {

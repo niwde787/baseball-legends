@@ -24,9 +24,16 @@ const readRoom = () => (read() === 'room' ? location.hash.split('/')[1] ?? '' : 
 export const useRoomCode = () => useSyncExternalStore(subscribe, readRoom);
 export const goRoom = (code: string) => { location.hash = code ? `room/${code}` : 'room'; };
 
-/** Building a team is five short screens, each with its own address: #setup/bullpen, and so on. */
+/**
+ * Setup goes one team at a time: four screens for yours, the same four for the opponent, then the field. Each has its own
+ * address: #setup/bullpen, #setup/opponent/bullpen, #setup/ballpark.
+ */
 export const STEPS = ['lineup', 'order', 'rotation', 'bullpen', 'ballpark'] as const;
+export const TEAM_STEPS = STEPS.slice(0, 4);
 export type Step = (typeof STEPS)[number];
-const readStep = (): Step => STEPS.find((s) => s === location.hash.split('/')[1]) ?? 'lineup';
+export type Chair = 0 | 1;
+const readChair = (): Chair => (location.hash.split('/')[1] === 'opponent' ? 1 : 0);
+const readStep = (): Step => STEPS.find((s) => s === location.hash.split('/')[1 + readChair()]) ?? 'lineup';
 export const useStep = () => useSyncExternalStore(subscribe, readStep);
-export const goStep = (step: Step) => { location.hash = `setup/${step}`; };
+export const useChair = () => useSyncExternalStore(subscribe, readChair);
+export const goStep = (step: Step, chair: Chair = 0) => { location.hash = `setup/${chair === 1 && step !== 'ballpark' ? 'opponent/' : ''}${step}`; };
