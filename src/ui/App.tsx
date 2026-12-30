@@ -35,7 +35,7 @@ export function App() {
           </header>
         )}
         <main className="flex-1 pt-2 pb-10 sm:pt-6"><View /></main>
-        <footer className={`flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-rail pt-3 text-sm text-dim ${screen === 'setup' ? 'pb-[calc(var(--dock-gap)+6rem)]' : 'pb-5'}`}>
+        <footer className={`flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-rail pt-3 text-sm text-dim ${screen === 'setup' ? 'pb-(--dock-room)' : 'pb-5'}`}>
           <p className="num">Version {__VERSION__}</p>
           {screen !== 'how' && <button className="min-h-11 underline underline-offset-4" onClick={() => go('how')}>How the engine works</button>}
           <p className="basis-full">

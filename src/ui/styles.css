@@ -15,9 +15,13 @@
   --color-stitch: #e02a37;
 }
 
-/* iPhones keep the bottom strip of the screen for their own toolbar, so a button there needs a second tap. This stays clear of it. */
-:root { --dock-gap: 0.75rem; }
-@media (pointer: coarse) { :root { --dock-gap: 2.75rem; } }
+/*
+ * While Safari's toolbar is hidden, the first tap anywhere in its strip only brings it back. So a button down there stays
+ * above the strip, in the same place on the screen whether the toolbar is showing or not. The strip is the difference
+ * between the screen with the toolbar hidden (dvh) and with it showing (svh).
+ */
+:root { --dock-lift: 0px; --dock-gap: 0.75rem; --dock-room: 7rem; }
+@media (pointer: coarse) { :root { --dock-lift: clamp(0px, 100dvh - 100svh, 6rem); --dock-gap: calc(var(--dock-lift) + 1rem); --dock-room: 13rem; } }
 
 @layer base {
   html { background: var(--color-board); color-scheme: dark; -webkit-text-size-adjust: 100%; }
@@ -39,12 +43,16 @@
   .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4.5 py-2 font-semibold transition-colors; }
   .btn:disabled { opacity: 0.4; }
   .btn-main { @apply bg-stitch text-white; }
-  .btn-main:hover:not(:disabled) { background: #f23c49; }
   .btn-line { background: rgb(170 195 255 / 0.1); }
-  .btn-line:hover:not(:disabled) { background: rgb(170 195 255 / 0.2); }
-  .btn[aria-pressed='true'] { background: var(--color-chalk); color: var(--color-navy); }
+  /* Phones leave a tapped button in its hover state, so only a mouse gets these. */
+  @media (hover: hover) {
+    .btn-main:hover:not(:disabled) { background: #f23c49; }
+    .btn-line:hover:not(:disabled) { background: rgb(170 195 255 / 0.2); }
+    .chip:hover { color: var(--color-chalk); background: rgb(170 195 255 / 0.1); }
+  }
+  .btn-main:active:not(:disabled) { background: #b81f2a; }
+  .btn[aria-pressed='true'], .btn[aria-pressed='true']:hover:not(:disabled) { background: var(--color-chalk); color: var(--color-navy); }
   .chip { @apply inline-flex min-h-10 items-center rounded-lg px-3.5 font-semibold text-dim transition-colors; }
-  .chip:hover { color: var(--color-chalk); background: rgb(170 195 255 / 0.1); }
   .chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--color-chalk); color: var(--color-navy); }
   .chips { @apply flex flex-wrap gap-1 rounded-xl bg-plate/80 p-1; }
   .field { @apply min-h-11 w-full rounded-lg bg-plate px-3 text-chalk; box-shadow: inset 0 0 0 1px rgb(170 195 255 / 0.22); }
@@ -88,3 +96,6 @@
 .arrive { animation: arrive 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes arrive { from { opacity: 0; transform: translateY(0.5em); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; } }
+
+/* The bar with the Next button. Lifted clear of the toolbar strip, it fades out below instead of ending in a slab. */
+.dock { background: linear-gradient(transparent, rgb(8 15 32 / 0.92) 1.5rem, rgb(8 15 32 / 0.96)); }

@@ -99,7 +99,7 @@ export function Setup() {
         </>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/85 backdrop-blur-xl px-4 pt-3 pb-(--dock-gap)">
+      <div className="dock fixed inset-x-0 bottom-0 z-10 px-4 pt-7 pb-(--dock-gap)">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <p className={`min-w-0 flex-1 text-sm leading-tight text-dim sm:text-base ${next && waiting.length === 0 ? 'max-sm:sr-only' : ''}`} role="status">{solo && next && waiting.length === 0 ? 'Your club is ready.' : status}</p>
           {at > 0 && <button className="btn btn-line shrink-0" onClick={() => goStep(STEPS[at - 1]!)}>Back</button>}
