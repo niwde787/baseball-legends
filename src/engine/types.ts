@@ -25,7 +25,6 @@ export interface Player {
 
 export interface Stadium {
   name: string;
-  image: string;
   factors: { hr: number; triple: number; double: number; single: number };
   dimensions: { left: number; leftCenter: number; center: number; rightCenter: number; right: number };
   /** How tall the wall is in each part of the outfield, in feet. */

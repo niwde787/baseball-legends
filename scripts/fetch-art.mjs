@@ -1,4 +1,4 @@
-// Copies every player, team and ballpark picture into public/art, so the game no longer depends on
+// Copies every player and team picture into public/art, so the game no longer depends on
 // another repo staying public. Run it once while that repo is reachable: npm run fetch-art
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -10,7 +10,6 @@ const all = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
 const files = [
   ...(await readFile(new URL('../src/ui/pictures.ts', import.meta.url), 'utf8')).split(']')[0].split('[')[1].match(/\d+/g).map((id) => `players/id${id}.webp`),
   ...all(await read('teams'), /image: '([^']+)'/g).map((f) => `teams/${f}`),
-  ...all(await read('stadiums'), /image: '([^']+)'/g).filter((f) => f !== 'SportsmansPark.jpg').map((f) => `stadiums/JPG/${f}`),
 ];
 let saved = 0;
 const missing = [];

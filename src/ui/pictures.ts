@@ -8,6 +8,3 @@ export const PORTRAITS: ReadonlySet<number> = new Set([
   144, 145, 150, 153, 154, 155, 156, 157, 158, 167, 168, 169, 170, 171, 172, 192, 195, 258, 259, 261,
   262, 264, 268, 272, 273, 274, 275, 276, 277,
 ]);
-
-/** Ballparks with no photo on the `stadiums` branch yet. */
-export const NO_PHOTO: ReadonlySet<string> = new Set(["Sportsman's Park"]);

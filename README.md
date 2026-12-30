@@ -21,13 +21,15 @@ npm run dev
 | `npm run build:single` | Packs the whole game into one HTML file in `dist-single/` |
 | `npm test` | Runs the tests |
 | `npm run accuracy` | Replays real seasons and careers and compares them with history |
-| `npm run fetch-art` | Copies your player, team and park pictures into the project |
+| `npm run fetch-art` | Copies your player and team pictures into the project |
 
 There are no API keys, no server and no paid services. Teams and seasons are saved in the browser.
 
 ## Pictures
 
-By default the game loads pictures from the `players`, `teams` and `stadiums` branches of `niwde787/baseball-legends`. If they can't be reached, it draws its own instead. `src/ui/pictures.ts` lists which players have a portrait: when you upload another one, add its number there. To stop depending on that repo, run `npm run fetch-art` once while it's reachable, then put `VITE_ART_BASE=./art` in a file named `.env.local`.
+By default the game loads pictures from the `players` and `teams` branches of `niwde787/baseball-legends`. If they can't be reached, it draws its own instead. `src/ui/pictures.ts` lists which players have a portrait: when you upload another one, add its number there. To stop depending on that repo, run `npm run fetch-art` once while it's reachable, then put `VITE_ART_BASE=./art` in a file named `.env.local`.
+
+Ballpark photos load from [Wikimedia Commons](https://commons.wikimedia.org). `src/ui/parkPhotos.ts` lists each one with its photographer and license, and the game shows that credit under the photo. Keep it there: most of the licenses require it. The game only crops them to fit.
 
 ## How it's laid out
 
