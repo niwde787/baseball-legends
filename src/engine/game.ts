@@ -50,7 +50,7 @@ interface Club {
 /** A man on base, and the pitcher who has to answer for him. */
 interface Runner { player: Player; charged: Mound; earned: boolean }
 
-const RELIEF_LIMITS: Record<ReliefSlot, number> = { RP1: 50, RP2: 40, RP3: 40, RP4: 30, RP5: 30, CP1: 25 };
+export const RELIEF_LIMITS: Record<ReliefSlot, number> = { RP1: 50, RP2: 40, RP3: 40, RP4: 30, RP5: 30, CP1: 25 };
 const LONG: ReliefSlot[] = ['RP1'];
 const MIDDLE: ReliefSlot[] = ['RP3', 'RP2'];
 const SETUP: ReliefSlot[] = ['RP5', 'RP4'];
@@ -59,7 +59,7 @@ const STARTER_MINIMUM_OUTS = 15;
 const BATTER_REACHES = 0.6;
 
 // Fielding matters more up the middle.
-const DEFENSE_WEIGHT = { C: 1.2, '1B': 0.6, '2B': 1.2, '3B': 1, SS: 1.5, LF: 0.7, CF: 1.3, RF: 0.8, DH: 0 } as const;
+export const DEFENSE_WEIGHT = { C: 1.2, '1B': 0.6, '2B': 1.2, '3B': 1, SS: 1.5, LF: 0.7, CF: 1.3, RF: 0.8, DH: 0 } as const;
 
 const other = (side: Side): Side => (side === 'away' ? 'home' : 'away');
 

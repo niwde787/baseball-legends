@@ -12,7 +12,7 @@ import { Badge, Portrait } from './art';
 import { Tabs } from './bits';
 import { Table } from './BoxScore';
 import { career } from './PlayerPicker';
-import { go } from './route';
+import { go, wantsCheck } from './route';
 
 type Tab = 'odds' | 'eras' | 'check';
 
@@ -38,7 +38,7 @@ function useWork<T>(start: () => T, step: (value: T) => T, size: (value: T) => n
 }
 
 export function LabScreen() {
-  const [tab, setTab] = useState<Tab>('odds');
+  const [tab, setTab] = useState<Tab>(() => (wantsCheck() ? 'check' : 'odds'));
   return (
     <div className="space-y-5">
       <h1 className="text-4xl">The lab</h1>

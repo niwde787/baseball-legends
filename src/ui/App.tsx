@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Backdrop } from './Backdrop';
 import { DerbyScreen } from './DerbyScreen';
 import { Home } from './Home';
+import { HowScreen } from './HowScreen';
 import { LabScreen } from './LabScreen';
 import { LiveGame } from './LiveGame';
 import logo from './logo.webp';
@@ -14,7 +15,7 @@ import { RoomScreen } from './RoomScreen';
 import { sound } from './sound/player';
 import { useGame } from '../store/game';
 
-const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup, game: LiveGame, series: SeriesScreen, season: SeasonScreen, derby: DerbyScreen, lab: LabScreen, room: RoomScreen, records: RecordsScreen };
+const SCREEN: Record<Screen, () => React.ReactNode> = { home: Home, setup: Setup, game: LiveGame, series: SeriesScreen, season: SeasonScreen, derby: DerbyScreen, lab: LabScreen, room: RoomScreen, records: RecordsScreen, how: HowScreen };
 
 export function App() {
   const screen = useScreen();
@@ -34,11 +35,13 @@ export function App() {
           </header>
         )}
         <main className="flex-1 pt-2 pb-10 sm:pt-6"><View /></main>
-        {screen !== 'setup' && (
-          <footer className="border-t border-rail py-5 text-sm text-dim">
+        <footer className={`flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-rail pt-3 text-sm text-dim ${screen === 'setup' ? 'pb-28' : 'pb-5'}`}>
+          <p className="num">Version {__VERSION__}</p>
+          {screen !== 'how' && <button className="min-h-11 underline underline-offset-4" onClick={() => go('how')}>How the engine works</button>}
+          <p className="basis-full">
             Player and league statistics from the <a className="underline underline-offset-4" href="https://sabr.org/lahman-database/">Lahman Baseball Database</a>, 1871 to 2025, used under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.
-          </footer>
-        )}
+          </p>
+        </footer>
       </div>
     </>
   );

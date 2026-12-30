@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const SCREENS = ['home', 'setup', 'game', 'series', 'season', 'derby', 'lab', 'room', 'records'] as const;
+export const SCREENS = ['home', 'setup', 'game', 'series', 'season', 'derby', 'lab', 'room', 'records', 'how'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 const read = (): Screen => {
@@ -15,6 +15,9 @@ const subscribe = (listener: () => void) => {
 /** Screens live in the address bar, so the phone's back button works. */
 export const useScreen = () => useSyncExternalStore(subscribe, read);
 export const go = (screen: Screen) => { location.hash = screen; };
+/** The lab can open straight to its history check: #lab/check */
+export const goCheck = () => { location.hash = 'lab/check'; };
+export const wantsCheck = () => location.hash === '#lab/check';
 
 /** A room's code is in its address, so sending the link is all it takes to invite someone: #room/K7XQ4 */
 const readRoom = () => (read() === 'room' ? location.hash.split('/')[1] ?? '' : '');

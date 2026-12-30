@@ -44,6 +44,7 @@ export function Home() {
             <li key={title}><button className="glass flex h-full w-full flex-col justify-between gap-6 rounded-2xl p-5 text-left transition-colors hover:bg-[#1b2b52]" onClick={action}><span className="text-2xl leading-none font-extrabold tracking-tight">{title}</span><span className="text-dim">{text}</span></button></li>
           ))}
         </ul>
+        <button className="glass mt-3 flex w-full flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-2xl p-5 text-left transition-colors hover:bg-[#1b2b52]" onClick={() => go('how')}><span className="text-2xl leading-none font-extrabold tracking-tight">How the engine works</span><span className="text-dim">Pick a hitter and a pitcher, and see the math behind every chance.</span></button>
       </nav>
     </div>
   );

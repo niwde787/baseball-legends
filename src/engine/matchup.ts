@@ -35,13 +35,15 @@ const logit = (p: number) => Math.log(p / (1 - p));
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 
+/** What he did, how many chances he had, and what an average player did in the same leagues. */
+export interface OnRecord { made: number; tries: number; league: number }
 /** A player's gap from his own league in log-odds, before any adjustment. */
-interface Edge { gap: Seven; sd: Seven; lg: Seven; err: number; dp: number }
+interface Edge { gap: Seven; sd: Seven; lg: Seven; err: number; dp: number; record?: readonly OnRecord[] }
 
 // Every rate is nudged toward league average, as if he had a few more ordinary games on his record.
 // It doesn't touch a full career. It matters for someone with only a few hundred recorded at-bats.
-const BAT_TRUST = [40, 80, 20, 55, 250, 80, 80] as const;
-const ARM_TRUST = [60, 200, 25, 400, 900] as const;
+export const BAT_TRUST = [40, 80, 20, 55, 250, 80, 80] as const;
+export const ARM_TRUST: readonly number[] = [60, 200, 25, 400, 900];
 const gapFrom = (made: number, tries: number, league: number, trust: number) => logit((made + league * trust) / (tries + trust)) - logit(league);
 
 const batEdges = new Map<number, Edge>();
@@ -61,8 +63,9 @@ export function batterEdge(player: Player): Edge {
   const other = b.h - b.hr;
   const tries = [b.pa, b.pa, 0, b.pa, inPlay, other, other];
   const made = [b.bb, b.hbp, 0, b.hr, other, b.d, b.t];
-  const gap = c.lg.map((league, i) => (i === SO ? soGap : gapFrom(made[i]!, tries[i]!, league, BAT_TRUST[i]!)));
-  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp };
+  const record = c.lg.map((league, i): OnRecord => (i === SO ? { made: knownSo, tries: knownPa, league: knownPa > 0 ? leagueSo : league } : { made: made[i]!, tries: tries[i]!, league }));
+  const gap = record.map((r, i) => (i === SO ? soGap : gapFrom(r.made, r.tries, r.league, BAT_TRUST[i]!)));
+  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp, record };
   batEdges.set(player.id, edge);
   return edge;
 }
@@ -75,8 +78,9 @@ export function pitcherEdge(player: Player): Edge {
   if (!p || !c) throw new Error(`${player.name} has no pitching record`);
   const inPlay = p.bf - p.bb - p.hbp - p.so - p.hr;
   const pairs = [[p.bb, p.bf], [p.hbp, p.bf], [p.so, p.bf], [p.hr, p.bf], [p.h - p.hr, inPlay]] as const;
-  const gap = [...pairs.map(([made, tries], i) => gapFrom(made, tries, c.cmp[i]!, ARM_TRUST[i]!)), 0, 0];
-  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp };
+  const record = pairs.map(([made, tries], i): OnRecord => ({ made, tries, league: c.cmp[i]! }));
+  const gap = [...record.map((r, i) => gapFrom(r.made, r.tries, r.league, ARM_TRUST[i]!)), 0, 0];
+  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp, record };
   armEdges.set(player.id, edge);
   return edge;
 }
@@ -95,7 +99,7 @@ export interface MatchupContext {
  */
 export interface MatchupRates { bb: number; hbp: number; so: number; hr: number; hit: number; double: number; triple: number; error: number; doublePlay: number }
 
-const FATIGUE = [
+export const FATIGUE = [
   { bb: 0, so: 0, hr: 1, hit: 0 },
   { bb: 0.08, so: -0.08, hr: 1.15, hit: 0.05 },
   { bb: 0.18, so: -0.16, hr: 1.3, hit: 0.1 },
@@ -134,15 +138,40 @@ export function ownLeagueRates(player: Player, side: 'bat' | 'arm'): MatchupRate
   return combine(side === 'bat' ? edge : averageBat(league), league, side === 'arm' ? edge : averageArm(league), league, {}, league);
 }
 
+/** The sum behind one rate: where the two leagues meet, then each player's edge and how much of it carries over. */
+function weigh(i: number, bat: Edge, batEra: Environment, arm: Edge, armEra: Environment, meeting?: Environment) {
+  const level = meeting ? logit(meeting.lg[i]!) : (logit(bat.lg[i]!) + logit(arm.lg[i]!)) / 2;
+  const batSpread = meeting ? meeting.sd[i]! : (bat.sd[i]! + armEra.sd[i]!) / 2;
+  const armSpread = i > HIT ? 1 : meeting ? meeting.sdArm[i]! : (arm.sd[i]! + batEra.sdArm[i]!) / 2;
+  const [batScale, armScale] = [batSpread / bat.sd[i]!, armSpread / (arm.sd[i] ?? 1)];
+  return { level, batScale, armScale, total: level + bat.gap[i]! * batScale + arm.gap[i]! * armScale };
+}
+
+export type Stat = 'bb' | 'hbp' | 'so' | 'hr' | 'hit' | 'double' | 'triple';
+/** One player's side of the sum. `rate` is his record with the average chances added. */
+export interface Working { record: OnRecord; trust: number; rate: number; edge: number; scale: number; spread: number; league: number }
+/** Every number behind one rate, in the order the engine works it out. `neutral` is before the ballpark, `final` after. */
+export interface Work { bat: Working; arm: Working | null; level: number; total: number; neutral: number; final: number }
+
+/** Shows the sums behind `matchupRates` with two fresh players and average gloves, for the "How it works" page. */
+export function showWork(batter: Player, pitcher: Player, stat: Stat, stadium?: Stadium): Work {
+  const i = { bb: BB, hbp: HBP, so: SO, hr: HR, hit: HIT, double: DOUBLE, triple: TRIPLE }[stat];
+  const [bat, arm] = [batterEdge(batter), pitcherEdge(pitcher)];
+  const { level, batScale, armScale, total } = weigh(i, bat, eraEnvironments[batter.era], arm, eraEnvironments[pitcher.era]);
+  const side = (edge: Edge, trust: number, scale: number): Working => {
+    const record = edge.record![i]!;
+    return { record, trust, rate: (record.made + record.league * trust) / (record.tries + trust), edge: edge.gap[i]!, scale, spread: edge.sd[i]!, league: edge.lg[i]! };
+  };
+  return {
+    bat: side(bat, BAT_TRUST[i]!, batScale), arm: i > HIT ? null : side(arm, ARM_TRUST[i]!, armScale),
+    level, total, neutral: sigmoid(total), final: matchupRates(batter, pitcher, stadium ? { stadium } : {})[stat],
+  };
+}
+
 function combine(bat: Edge, batEra: Environment, arm: Edge, armEra: Environment, context: MatchupContext, meeting?: Environment): MatchupRates {
   const tired = FATIGUE[context.fatigue ?? 0];
   const park = context.stadium?.factors ?? { hr: 1, triple: 1, double: 1, single: 1 };
-  const odds = (i: number) => {
-    const level = meeting ? logit(meeting.lg[i]!) : (logit(bat.lg[i]!) + logit(arm.lg[i]!)) / 2;
-    const batSpread = meeting ? meeting.sd[i]! : (bat.sd[i]! + armEra.sd[i]!) / 2;
-    const armSpread = i > HIT ? 1 : meeting ? meeting.sdArm[i]! : (arm.sd[i]! + batEra.sdArm[i]!) / 2;
-    return level + bat.gap[i]! * (batSpread / bat.sd[i]!) + arm.gap[i]! * (armSpread / (arm.sd[i] ?? 1));
-  };
+  const odds = (i: number) => weigh(i, bat, batEra, arm, armEra, meeting).total;
   const double = sigmoid(odds(DOUBLE));
   const triple = sigmoid(odds(TRIPLE));
   const single = Math.max(0.3, 1 - double - triple);
