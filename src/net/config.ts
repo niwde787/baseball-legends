@@ -12,5 +12,7 @@ export const firebaseConfig: FirebaseOptions | null = {
   appId: '1:430654720398:web:04939b913b705992fc7cdf',
 };
 
+/** Email/Password also has to be on in the Firebase console, under Authentication, Sign-in method. */
+export const emailSignIn = true;
 /** Google also has to be on in the Firebase console, under Authentication, Sign-in method. */
 export const googleSignIn = true;

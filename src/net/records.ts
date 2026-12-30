@@ -1,6 +1,7 @@
 import { roomSeries, seatOf, type Room, type RoomState, type Seat } from '../engine/room';
 import { seriesWinner } from '../engine/series';
 import { denied, getLine, inTime } from './line';
+import { saveRoom } from './rooms';
 
 /**
  * Wins and losses against friends. Both phones work out a game the moment it starts, so both report it right then, and
@@ -104,7 +105,7 @@ export async function headToHead(mine: Side, theirs: Side): Promise<Rival | null
   return (await rivalry([{ mine, theirs }]))[0] ?? null;
 }
 
-export interface Board { uid: string; account: string | null; me: Tally | null; rows: Row[]; past: PastGame[]; rivals: Rival[] }
+export interface Board { uid: string; account: string | null; withPassword: boolean; confirmed: boolean; me: Tally | null; rows: Row[]; past: PastGame[]; rivals: Rival[] }
 
 export async function loadBoard(): Promise<Board> {
   const { ref, get, query, orderByChild, orderByValue, limitToLast, base, uid, login, now } = await inTime(getLine());
@@ -124,8 +125,10 @@ export async function loadBoard(): Promise<Board> {
   const [all, mine, rivals] = await Promise.all([
     get(query(ref(base, 'players'), orderByChild('w'), limitToLast(100))), get(ref(base, `players/${uid}`)), rivalry(past),
   ]);
+  // Someone may have opened the link in their email since last time.
+  if (login.currentUser?.email && !login.currentUser.emailVerified) await login.currentUser.reload().catch(() => { /* next time */ });
   const rows = Object.entries((all.val() ?? {}) as Record<string, Tally>).map(([who, t]) => ({ uid: who, ...t }));
-  return { uid, account: login.currentUser?.isAnonymous === false ? login.currentUser.email ?? 'Google' : null, me: mine.val() as Tally | null, rows, past, rivals };
+  return { uid, account: login.currentUser?.isAnonymous === false ? login.currentUser.email ?? 'Google' : null, withPassword: login.currentUser?.providerData.some((p) => p.providerId === 'password') ?? false, confirmed: login.currentUser?.emailVerified ?? false, me: mine.val() as Tally | null, rows, past, rivals };
 }
 
 export type Order = 'wins' | 'pct' | 'series';
@@ -154,6 +157,78 @@ export async function keepWithGoogle(): Promise<'kept' | 'switched' | 'closed'> 
     const credential = code === 'auth/credential-already-in-use' ? auth.GoogleAuthProvider.credentialFromError(error as Parameters<typeof auth.GoogleAuthProvider.credentialFromError>[0]) : null;
     if (!credential) throw error;
     await auth.signInWithCredential(login, credential);
+    saveRoom('');
     return 'switched';
   }
+}
+
+export const MIN_PASSWORD = 8;
+/** What went wrong with an email or password, or nothing if it worked. */
+export type Snag = 'stale' | 'taken' | 'wrong' | 'email' | 'password' | 'often' | 'off' | 'other';
+const SNAGS: Readonly<Record<string, Snag>> = {
+  'auth/requires-recent-login': 'stale', 'auth/user-token-expired': 'stale', 'auth/invalid-new-email': 'email',
+  'auth/email-already-in-use': 'taken', 'auth/credential-already-in-use': 'taken',
+  'auth/invalid-credential': 'wrong', 'auth/wrong-password': 'wrong', 'auth/user-not-found': 'wrong', 'auth/invalid-login-credentials': 'wrong',
+  'auth/invalid-email': 'email', 'auth/missing-email': 'email', 'auth/weak-password': 'password', 'auth/missing-password': 'password',
+  'auth/password-does-not-meet-requirements': 'password', 'auth/too-many-requests': 'often', 'auth/quota-exceeded': 'often',
+  'auth/operation-not-allowed': 'off', 'auth/admin-restricted-operation': 'off',
+};
+async function tried(work: () => Promise<unknown>): Promise<Snag | null> {
+  try { await inTime(work()); return null; } catch (error) { return SNAGS[(error as { code?: string }).code ?? ''] ?? 'other'; }
+}
+
+/** Catches a missing ending, like ana@gmail, which browsers let through. */
+const looksRight = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(email);
+
+/**
+ * Ties the record on this phone to an email address and password. Firebase keeps both, and the address is never written to
+ * the database. The email it sends only checks that the address was typed right, so a forgotten password can be reset.
+ */
+export async function keepWithEmail(email: string, password: string): Promise<Snag | null> {
+  if (!looksRight(email)) return 'email';
+  if (password.length < MIN_PASSWORD) return 'password';
+  const { auth, login } = await getLine();
+  const snag = await tried(() => auth.linkWithCredential(login.currentUser!, auth.EmailAuthProvider.credential(email, password)));
+  if (!snag) await confirmEmail();
+  return snag;
+}
+export async function confirmEmail(): Promise<Snag | null> {
+  const { auth, login } = await getLine();
+  return tried(() => auth.sendEmailVerification(login.currentUser!));
+}
+
+/** Moves the record to another address, once someone opens the link sent there. */
+export async function changeEmail(email: string): Promise<Snag | null> {
+  if (!looksRight(email)) return 'email';
+  const { auth, login } = await getLine();
+  return tried(() => auth.verifyBeforeUpdateEmail(login.currentUser!, email));
+}
+
+/** Switches this phone to a record saved from another one. The page has to load again afterward, as somebody else. */
+export async function signInWithEmail(email: string, password: string): Promise<Snag | null> {
+  const { auth, login } = await getLine();
+  const snag = await tried(() => auth.signInWithEmailAndPassword(login, email, password));
+  if (!snag) saveRoom('');
+  return snag;
+}
+export async function resetPassword(email: string): Promise<Snag | null> {
+  const { auth, login } = await getLine();
+  return tried(() => auth.sendPasswordResetEmail(login, email));
+}
+export async function signOut(): Promise<void> {
+  const { auth, login } = await getLine();
+  await auth.signOut(login);
+  saveRoom('');
+}
+
+/** Deletes the sign-in along with the record. Firebase only allows it soon after signing in, so that's checked before anything goes. */
+export async function deleteAccount(): Promise<'done' | 'stale'> {
+  const { login } = await getLine();
+  const user = login.currentUser!;
+  const { authTime } = await user.getIdTokenResult(true);
+  if (Date.now() - Date.parse(authTime) > 4 * 60_000) return 'stale';
+  await eraseMe();
+  await inTime(user.delete());
+  saveRoom('');
+  return 'done';
 }

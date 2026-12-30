@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { googleSignIn } from '../net/config';
-import { hasRooms, LOCAL } from '../net/line';
-import { eraseMe, games, keepWithGoogle, loadBoard, pct, RANKED, ranked, title, type Board, type Order, type Row } from '../net/records';
+import { hasRooms } from '../net/line';
+import { eraseMe, games, loadBoard, pct, RANKED, ranked, title, type Board, type Order, type Row } from '../net/records';
+import { Account } from './Account';
 import { Badge } from './art';
 import { go, goRoom } from './route';
 
@@ -63,18 +63,8 @@ export function RecordsScreen() {
 }
 
 function MyRecord({ board, rank, onChange }: { board: Board; rank: number; onChange: () => void }) {
-  const { me, account } = board;
-  const [busy, setBusy] = useState(false);
+  const { me } = board;
   const [note, setNote] = useState<string | null>(null);
-  const google = async () => {
-    setBusy(true);
-    try {
-      const how = await keepWithGoogle();
-      if (how === 'switched') { location.reload(); return; }
-      if (how === 'kept') { setNote('Your record is saved to your Google account.'); onChange(); }
-    } catch { setNote('Google sign-in didn’t work. Your record is still safe on this phone.'); }
-    setBusy(false);
-  };
   const erase = async () => {
     if (!confirm('Take yourself off the leaderboard? Your wins and losses start over at zero.')) return;
     try { await eraseMe(); setNote('You’re off the leaderboard.'); onChange(); } catch { setNote('That didn’t work. Try again in a moment.'); }
@@ -88,11 +78,9 @@ function MyRecord({ board, rank, onChange }: { board: Board; rank: number; onCha
         </div>
       ) : <p className="text-lg">You haven’t finished a game against a friend yet.</p>}
       {me && games(me) < RANKED && <p className="mt-3 text-dim">{RANKED - games(me)} more {RANKED - games(me) === 1 ? 'game' : 'games'} until you’re ranked.</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rail pt-3">
-        {account ? <p className="text-dim">Saved to {account}. Only you can see this.</p>
-          : googleSignIn || LOCAL ? <button className="btn btn-line" disabled={busy} onClick={google}>Keep my record with Google</button>
-          : <p className="text-dim">Your record belongs to this phone and browser.</p>}
-        {me && <button className="min-h-11 text-sm text-dim underline underline-offset-4" onClick={erase}>Erase my record</button>}
+      <div className="mt-4 border-t border-rail pt-4">
+        <Account board={board} onNote={setNote} onChange={onChange} />
+        {me && <button className="mt-2 min-h-11 text-sm text-dim underline underline-offset-4" onClick={erase}>Erase my record</button>}
       </div>
       {note && <p role="status" className="mt-2 font-semibold text-gold">{note}</p>}
     </section>

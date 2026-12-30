@@ -97,4 +97,8 @@ A room is only a list of moves. `src/engine/room.ts` replays it, so both phones 
 
 The rules come from `scripts/make_rules.mjs`. After changing it, run `node scripts/make_rules.mjs` and paste `database.rules.json` into the console again.
 
+A record starts out tied to one phone. Players can save it with an email address and password, or with Google, and pick it up on another device. Firebase Authentication keeps the addresses and passwords. They never go in the database.
+
+To offer email, turn on **Email/Password** under Authentication, Sign-in method, and set `emailSignIn` in `src/net/config.ts`. Leave the email link option off: the free plan only sends 5 of those a day.
+
 To offer Google sign-in, turn it on in the Firebase console, add the site's address under Authentication, Settings, Authorized domains, and set `googleSignIn` in `src/net/config.ts`.
