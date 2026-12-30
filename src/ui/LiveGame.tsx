@@ -302,7 +302,7 @@ function NextSteps({ live: { from } }: { live: Live }) {
   const active = from === 'series' ? series : from === 'playoffs' ? playoffs?.series : null;
   return (
     <div className="flex flex-wrap gap-2">
-      {from === 'game' && <><button className="btn btn-main" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('setup')}>Change teams</button></>}
+      {from === 'game' && <><button className="btn btn-main" onClick={playGame}>Play again</button><button className="btn btn-line" onClick={() => go('home')}>Home</button></>}
       {from === 'season' && <><button className="btn btn-main" onClick={() => go('season')}>Back to the season</button>{season && season.day <= 90 && <button className="btn btn-line" onClick={watchDay}>Watch the next game</button>}</>}
       {active && (from === 'series' || from === 'playoffs') && (
         <>
