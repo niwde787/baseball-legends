@@ -29,7 +29,10 @@ export interface Season {
 
 export function createSeason(userTeam: Team, rng: Rng): Season {
   const names = shuffle(identities.filter((i) => i.name !== userTeam.name), rng);
-  const parks = shuffle(stadiums.filter((s) => s.name !== userTeam.stadium), rng);
+  // One league has room for one Polo Grounds.
+  const polo = (name: string) => name.startsWith('Polo Grounds');
+  const open = shuffle(stadiums.filter((s) => s.name !== userTeam.stadium), rng);
+  const parks = open.filter((s) => !polo(s.name) || (!polo(userTeam.stadium) && s === open.find((o) => polo(o.name))));
   const teams: SeasonTeam[] = [{ ...userTeam, division: 'Legends' }];
 
   const hitters = new Set(rosterIds(userTeam));

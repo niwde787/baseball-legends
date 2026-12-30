@@ -13,7 +13,7 @@ import {
 } from '../engine/teams';
 import { FIELD_SLOTS, RELIEF_SLOTS, STARTER_SLOTS, type Player, type Slot, type Team } from '../engine/types';
 import { useGame, type Mode } from '../store/game';
-import { Badge, ParkPhoto, Portrait } from './art';
+import { Badge, parkName, ParkPhoto, Portrait } from './art';
 import { Ballpark } from './Ballpark';
 import { PlayerPicker } from './PlayerPicker';
 import { goStep, TEAM_STEPS, useChair, useStep, type Chair, type Step } from './route';
@@ -310,19 +310,20 @@ function ParkGallery({ title, team, compact = false, onChange }: { title: string
     <div className={compact ? '' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}>
       <div className={compact ? 'mb-4' : 'glass rounded-2xl p-4 lg:sticky lg:top-4'} aria-live="polite">
         <p className="text-dim">{title}</p>
-        <p className="num text-3xl leading-tight">{chosen.name}</p>
+        <p className="num text-3xl leading-tight">{parkName(chosen.name)}</p>
         <ParkPhoto stadium={chosen} />
+        {chosen.note && <p className="mt-3">{chosen.note}</p>}
         <Ballpark stadium={chosen} labels className="mt-3 w-full rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a]" />
         <div className="mt-3"><ParkFacts name={chosen.name} /></div>
       </div>
       <div>
-        <div role="group" aria-label="Show parks from" className="chips mb-3 w-fit max-w-full">{PARK_GROUPS.map((g) => <button key={g.label} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{g.label}</button>)}</div>
+        <div role="group" aria-label="Show parks from" className="chips mb-3 grid! max-w-full grid-cols-2 sm:flex! sm:w-fit">{PARK_GROUPS.map((g) => <button key={g.label} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{g.label}</button>)}</div>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Choose a park">
           {group.parks.map((s) => (
             <li key={s.name}>
               <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a] p-3 text-left ring-1 ring-rail transition-shadow hover:ring-2 hover:ring-chalk/50 aria-pressed:ring-3 aria-pressed:ring-stitch">
                 <Ballpark stadium={s} className="w-full" />
-                <span className="leading-tight font-semibold">{s.name}</span>
+                <span className="leading-tight font-semibold">{parkName(s.name)}</span>
               </button>
             </li>
           ))}

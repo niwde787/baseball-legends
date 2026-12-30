@@ -63,7 +63,7 @@ export const Ballpark = memo(function Ballpark({ stadium, className, labels = fa
   const s = shapes(stadium);
   const marks = [[d.left, -45, h.left], [d.leftCenter, -22.5, h.leftCenter], [d.center, 0, h.center], [d.rightCenter, 22.5, h.rightCenter], [d.right, 45, h.right]] as const;
   return (
-    <svg viewBox={labels ? '-325 -208 650 404' : '-292 -172 584 366'} className={className} role="img" aria-label={`${stadium.name}: ${d.left} feet to left, ${d.center} to center, ${d.right} to right`}>
+    <svg viewBox={labels ? '-325 -208 650 404' : '-292 -172 584 366'} className={className} role="img" aria-label={stadium.open ? `${stadium.name}: no outfield wall` : `${stadium.name}: ${d.left} feet to left, ${d.center} to center, ${d.right} to right`}>
       <path d={s.edge} fill={PARK.side} stroke={PARK.side} />
       <path d={s.base} fill={PARK.track} />
       <path d={s.grass} fill={PARK.grass} />
@@ -72,10 +72,10 @@ export const Ballpark = memo(function Ballpark({ stadium, className, labels = fa
       <path d={disc(60.5, 9) + disc(0, 13)} fill={PARK.dirt} />
       <path d={s.lines} stroke={PARK.line} strokeWidth="2.2" fill="none" />
       <path d={disc(BASE, 4, -BASE) + disc(2 * BASE, 4) + disc(BASE, 4, BASE)} fill={PARK.chalk} />
-      {s.panels.map(({ path, fill }) => <path key={fill} d={path} fill={fill} stroke={fill} strokeWidth="0.6" />)}
-      <path d={s.top} fill={PARK.chalk} stroke={PARK.chalk} strokeWidth="1" strokeLinejoin="round" />
+      {!stadium.open && s.panels.map(({ path, fill }) => <path key={fill} d={path} fill={fill} stroke={fill} strokeWidth="0.6" />)}
+      {!stadium.open && <path d={s.top} fill={PARK.chalk} stroke={PARK.chalk} strokeWidth="1" strokeLinejoin="round" />}
       <path d={s.poles} stroke={PARK.far} strokeWidth="2.6" fill="none" />
-      {labels && marks.map(([feet, angle, tall]) => {
+      {labels && !stadium.open && marks.map(([feet, angle, tall]) => {
         const [x, y] = ground(feet + 10, angle, tall);
         return <text key={angle} x={x + angle * 0.8} y={y - 12} textAnchor="middle" fontSize="27" className="num" fill={PARK.chalk}>{feet}</text>;
       })}

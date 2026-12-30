@@ -10,8 +10,14 @@ export interface ParkPicture {
   license?: string;
   /** What it shows, when it isn't simply the park. */
   shows?: string;
+  /** A drawing rather than a photo. */
+  print?: boolean;
   /** Too small for Wikimedia to scale to 1280 wide, so the original is used. */
   small?: boolean;
+  /** A panorama. Only its middle shows, so it's loaded larger. */
+  wide?: boolean;
+  /** How far down to crop it, from 0 (its top) to 100 (its bottom). The middle if left out. */
+  down?: number;
   /** Shows it slightly larger, to hide the dark edges of an old glass plate. */
   plate?: boolean;
 }
@@ -28,7 +34,6 @@ export const PARK_PHOTOS: Readonly<Record<string, ParkPicture>> = {
   'Kauffman Stadium': { dir: '3/35', file: 'Kauffman2017.jpg', by: 'Chibears85', license: 'by-sa/4.0', small: true },
   'Daikin Park': { dir: '1/10', file: 'Houston,_Texas_(2024)_-_09.jpg', by: 'Another Believer', license: 'by-sa/4.0' },
   'Oracle Park': { dir: '8/8e', file: 'Oracle_Park_2021.jpg', by: 'Chris6d', license: 'by-sa/4.0' },
-  'Polo Grounds': { dir: '6/61', file: 'No_Known_Restrictions_Polo_Grounds_during_World_Series_Game,_1913_from_the_Bain_Collection_(LOC)_(434431507).jpg', by: 'Bain Collection, via David Shapinsky', license: 'by-sa/2.0', shows: '1913 World Series' },
   'Citizens Bank Park': { dir: 'f/f6', file: 'Citizens_Bank_Park_2021.jpg', by: 'Chris6d', license: 'by-sa/4.0' },
   "Sportsman's Park": { dir: '2/2d', file: "Sportsman's_Park_1946_World_Series-1.jpg", by: 'Gerald Massie, Missouri State Archives', shows: '1946 World Series', small: true },
   'Wrigley Field': { dir: 'c/c9', file: 'Wrigley_Field_in_line_with_sign.jpg', by: 'Sea Cow', license: 'by-sa/4.0' },
@@ -56,14 +61,19 @@ export const PARK_PHOTOS: Readonly<Record<string, ParkPicture>> = {
   'Old Yankee Stadium': { dir: '5/50', file: 'Yankee_Stadium,_4-3-23_LCCN2014715834.jpg', by: 'Bain News Service', shows: 'April 1923, just before it opened', plate: true },
   'Shibe Park': { dir: '0/0a', file: 'Shibe_Park_1960.jpg', by: 'xnedski', license: 'by-sa/2.0', shows: '1960' },
   'Tiger Stadium': { dir: '1/1d', file: 'Inside_Tiger_Stadium,_Detroit.jpg', by: 'RickDikeman', license: 'by-sa/3.0' },
+  'Polo Grounds I (1880–88)': { dir: '7/7b', file: 'The_polo_grounds._New_York_LCCN2003673069.jpg', by: 'New York Lithographing Co.', shows: '1887', print: true, small: true, plate: true, down: 27 },
+  'Polo Grounds II (1889–90)': { dir: '3/3f', file: 'Manhattan_Field_&_Harlem_River_-_by_Underhill,_photographer,_New_York_City._LCCN89714320.jpg', by: 'Irving Underhill', shows: '1901, after the Giants had left', plate: true },
+  'Polo Grounds III (1891–1911)': { dir: '0/09', file: 'Polo_Grounds_1910.jpg', by: 'an unknown photographer, Library of Congress', shows: 'October 13, 1910', plate: true, wide: true },
+  'Polo Grounds IV (1911–22)': { dir: '6/61', file: 'No_Known_Restrictions_Polo_Grounds_during_World_Series_Game,_1913_from_the_Bain_Collection_(LOC)_(434431507).jpg', by: 'Bain Collection, via David Shapinsky', license: 'by-sa/2.0', shows: '1913 World Series' },
+  'Polo Grounds IV (1923–63)': { dir: '3/34', file: 'Polo_Grounds_1923.jpg', by: 'Bain News Service', shows: '1923, as the left-field deck went up' },
   'Hiram Bithorn Stadium': { dir: '0/07', file: 'Hiram_Bithorn_Stadium.jpg', by: 'Bryce Edwards', license: 'by/2.0' },
 };
 
 const HOST = 'https://thumb.wikimedia.org/wikipedia/commons/thumb';
 const ORIGINALS = 'https://upload.wikimedia.org/wikipedia/commons';
-export const photoUrl = ({ dir, file, small }: ParkPicture): string => {
+export const photoUrl = ({ dir, file, small, wide }: ParkPicture): string => {
   const name = encodeURIComponent(file);
-  return small ? `${ORIGINALS}/${dir}/${name}` : `${HOST}/${dir}/${name}/1280px-${name}`;
+  return small ? `${ORIGINALS}/${dir}/${name}` : `${HOST}/${dir}/${name}/${wide ? 1920 : 1280}px-${name}`;
 };
 /** The photo's own page, with its full details and license. */
 export const photoPage = ({ file }: ParkPicture): string => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`;

@@ -212,6 +212,7 @@ function Formulas() {
         <Sum>Home run chance × the park’s home run factor<br />Hit chance × the average of its single, double and triple factors</Sum>
         <p>1 is average. Coors Field’s {getStadium('Coors Field').factors.hr} means {Math.round((getStadium('Coors Field').factors.hr - 1) * 100)}% more home runs than a typical park.</p>
         <p>These are measured from real games: Baseball Savant’s figures for 2024 to 2026 for today’s parks, and Seamheads’ figures for the classics as they stood in 1955. For Hiram Bithorn Stadium they come from Retrosheet’s logs of the 43 games the Montreal Expos played there, taken halfway back to average because that’s a small sample.</p>
+        <p>The Polo Grounds has five versions. Homers were rare before 1920 and one season can mislead, so three of the older four use a typical year from the park’s whole life. The second lasted only two seasons and has Seamheads’ figure for 1890, and the last is as it stood in 1955. For the first two only the home run effect is known, so the other three stay at 1. The first had no outfield wall, so it isn’t in the home run derby.</p>
         {PARK_GROUPS.map(({ label, parks }) => <div key={label}><h3 className="mb-1.5 text-lg font-semibold">{label}</h3><Facts caption={`${label}: ballpark factors`} head={['Ballpark', 'HR', '3B', '2B', '1B']} rows={parks.map(({ name, factors: f }) => [name, f.hr, f.triple, f.double, f.single])} /></div>)}
       </Section>
 

@@ -24,12 +24,14 @@ describe('ball flight', () => {
       expect(w[0]!.distance).toBeCloseTo(s.dimensions.left);
       expect(w[28]!.distance).toBeCloseTo(s.dimensions.center);
       expect(w.at(-1)!.distance).toBeCloseTo(s.dimensions.right);
+      // It sweeps from one pole to the other without doubling back.
+      expect(w.every((p, i) => i === 0 || p.angle > w[i - 1]!.angle), s.name).toBe(true);
     }
     expect(wall(getStadium('Fenway Park'))[0]!.height).toBe(37);
   });
   it('only counts homers that clear the wall in fair ground', () => {
     const rng = createRng(3);
-    for (const s of stadiums) for (let i = 0; i < 60; i++) {
+    for (const s of stadiums.filter((p) => !p.open)) for (let i = 0; i < 60; i++) {
       const h = homer(derbyPool[i % derbyPool.length]!, s, rng);
       const c = crossing(fly(h, s.elevation), s)!;
       expect(c.over).toBeGreaterThan(0);

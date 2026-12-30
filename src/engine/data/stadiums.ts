@@ -1,8 +1,8 @@
 import type { Stadium } from '../types';
 
 // Wall heights, in feet, are from the Seamheads ballparks database, brought up to date with later changes at Coors Field (2016),
-// Angel Stadium (2018) and Camden Yards. Sportsman's Park has its 1929 screen. The Polo Grounds heights are approximate.
-// The factors are Baseball Savant's for 2024 to 2026. The Polo Grounds and Sportsman's Park have Seamheads' three-year ones for 1955.
+// Angel Stadium (2018) and Camden Yards. Sportsman's Park has its 1929 screen.
+// The factors are Baseball Savant's for 2024 to 2026. Sportsman's Park has Seamheads' three-year ones for 1955.
 const ORIGINAL: readonly Stadium[] = [
   { name: 'Angel Stadium', factors: { hr: 1, triple: 0.84, double: 0.9, single: 1 }, dimensions: { left: 330, leftCenter: 387, center: 396, rightCenter: 370, right: 330 }, walls: { left: 5, leftCenter: 8, center: 8, rightCenter: 8, right: 5 } },
   { name: 'Busch Stadium', factors: { hr: 0.76, triple: 0.7, double: 1.07, single: 1.07 }, dimensions: { left: 336, leftCenter: 375, center: 400, rightCenter: 375, right: 335 }, walls: { left: 8, leftCenter: 8, center: 8, rightCenter: 8, right: 8 } },
@@ -15,7 +15,6 @@ const ORIGINAL: readonly Stadium[] = [
   { name: 'Kauffman Stadium', factors: { hr: 0.89, triple: 1.64, double: 1.18, single: 1.02 }, dimensions: { left: 330, leftCenter: 387, center: 410, rightCenter: 387, right: 330 }, walls: { left: 8, leftCenter: 8, center: 8, rightCenter: 8, right: 8 } },
   { name: 'Daikin Park', factors: { hr: 1.13, triple: 0.82, double: 0.96, single: 0.97 }, dimensions: { left: 315, leftCenter: 362, center: 409, rightCenter: 373, right: 326 }, walls: { left: 19, leftCenter: 25, center: 9, rightCenter: 10, right: 7 } },
   { name: 'Oracle Park', factors: { hr: 0.79, triple: 1.41, double: 1.04, single: 1.02 }, dimensions: { left: 339, leftCenter: 364, center: 391, rightCenter: 421, right: 309 }, walls: { left: 8, leftCenter: 8, center: 8, rightCenter: 20, right: 24 } },
-  { name: 'Polo Grounds', factors: { hr: 1.51, triple: 0.89, double: 0.67, single: 0.98 }, dimensions: { left: 279, leftCenter: 425, center: 483, rightCenter: 425, right: 258 }, walls: { left: 17, leftCenter: 12, center: 12, rightCenter: 12, right: 11 } },
   { name: 'Citizens Bank Park', factors: { hr: 1.14, triple: 1.03, double: 0.99, single: 1.02 }, dimensions: { left: 329, leftCenter: 374, center: 401, rightCenter: 369, right: 330 }, walls: { left: 11, leftCenter: 11, center: 6, rightCenter: 13, right: 13 } },
   { name: "Sportsman's Park", factors: { hr: 1.01, triple: 1.03, double: 1.13, single: 1 }, dimensions: { left: 351, leftCenter: 379, center: 426, rightCenter: 354, right: 310 }, walls: { left: 11.5, leftCenter: 11.5, center: 11.5, rightCenter: 33, right: 33 } },
   { name: 'Wrigley Field', factors: { hr: 1.06, triple: 1.22, double: 0.81, single: 0.98 }, dimensions: { left: 355, leftCenter: 368, center: 400, rightCenter: 368, right: 353 }, walls: { left: 15, leftCenter: 11.5, center: 11.5, rightCenter: 11.5, right: 15 } },
@@ -61,20 +60,39 @@ const PUERTO_RICO: readonly Stadium[] = [
   { name: 'Hiram Bithorn Stadium', factors: { hr: 1.09, triple: 0.75, double: 0.96, single: 1 }, dimensions: { left: 318, leftCenter: 388, center: 404, rightCenter: 386, right: 318 }, walls: { left: 10, leftCenter: 10, center: 10, rightCenter: 10, right: 10 } },
 ];
 
-export const stadiums: readonly Stadium[] = [...ORIGINAL, ...TODAY, ...CLASSIC, ...PUERTO_RICO];
+// Four ballparks carried the name, and the last one changed so much in 1923 that it's here twice. Numbers are the usual ones;
+// Seamheads counts one higher, because it splits the first site's two diamonds. Homers were so rare before 1920 that
+// one year's factor can be 0.8 and the next 3, so the first, third and fourth take the geometric mean of its yearly factors over the
+// park's whole life (hits from 1905 on). The second lasted two years and has its three-year factor for 1890. The last has the three-year
+// factors for 1955, like the other classics. It has only home run factors for the first two, so the rest stay average there.
+// Wall heights it leaves out for the last one are from SABR's history of the park, and in 1890 the wall was 6 feet all round.
+const POLO_GROUNDS: readonly Stadium[] = [
+  // Nobody recorded any distances here, and there was no wall. These only give the drawing a shape.
+  { name: 'Polo Grounds I (1880–88)', open: true, note: 'At 110th Street, beside Central Park. Fans and carriages ringed the outfield instead of a wall, so a homer usually had to be run out. No distances were recorded, so the shape below is a guess.', factors: { hr: 0.75, triple: 1, double: 1, single: 1 }, dimensions: { left: 400, leftCenter: 440, center: 455, rightCenter: 435, right: 385 }, walls: { left: 0, leftCenter: 0, center: 0, rightCenter: 0, right: 0 } },
+  { name: 'Polo Grounds II (1889–90)', note: 'At 155th Street. The Giants left after two seasons and it became Manhattan Field. Shown with its 1890 fences.', factors: { hr: 0.73, triple: 1, double: 1, single: 1 }, dimensions: { left: 384, leftCenter: 400, center: 372, rightCenter: 361, right: 300 }, walls: { left: 6, leftCenter: 6, center: 6, rightCenter: 6, right: 6 } },
+  { name: 'Polo Grounds III (1891–1911)', note: 'Built next door for the Players’ League in 1890. Fire destroyed the wooden stands in April 1911. Shown with its 1908 fences.', factors: { hr: 1.22, triple: 0.95, double: 1.07, single: 1.01 }, dimensions: { left: 277, leftCenter: 446, center: 500, rightCenter: 450, right: 258 }, walls: { left: 3, leftCenter: 25, center: 3, rightCenter: 3, right: 15 } },
+  { name: 'Polo Grounds IV (1911–22)', note: 'Rebuilt in steel and concrete after the fire. The Yankees shared it from 1913 to 1922. Shown with its 1912 fences.', factors: { hr: 1.45, triple: 0.81, double: 0.88, single: 0.99 }, dimensions: { left: 277, leftCenter: 447, center: 433, rightCenter: 443, right: 258 }, walls: { left: 10, leftCenter: 16, center: 20, rightCenter: 11, right: 12 } },
+  { name: 'Polo Grounds IV (1923–63)', note: 'The same park after the double-decked stands were carried around toward center. The Mets played here in 1962 and 1963. Shown with its 1955 fences.', factors: { hr: 1.51, triple: 0.89, double: 0.67, single: 0.98 }, dimensions: { left: 279, leftCenter: 455, center: 480, rightCenter: 449, right: 258 }, walls: { left: 17, leftCenter: 18, center: 8, rightCenter: 12, right: 11 } },
+];
 
-const GONE = new Set(['Polo Grounds', "Sportsman's Park", ...CLASSIC.map((s) => s.name)]);
+export const stadiums: readonly Stadium[] = [...ORIGINAL, ...TODAY, ...CLASSIC, ...POLO_GROUNDS, ...PUERTO_RICO];
+
+const GONE = new Set(["Sportsman's Park", ...CLASSIC.map((s) => s.name)]);
 const byName = (a: Stadium, b: Stadium) => a.name.localeCompare(b.name);
 export interface ParkGroup { label: string; parks: readonly Stadium[] }
 /** The same parks, sorted for choosing from. */
 export const PARK_GROUPS: readonly ParkGroup[] = [
   { label: 'Today', parks: [...ORIGINAL, ...TODAY].filter((s) => !GONE.has(s.name)).sort(byName) },
   { label: 'Classic', parks: stadiums.filter((s) => GONE.has(s.name)).sort(byName) },
+  { label: 'Polo Grounds', parks: POLO_GROUNDS },
   { label: 'Puerto Rico', parks: PUERTO_RICO },
 ];
 
+/** Names that teams saved before a park was renamed still have. */
+const RENAMED: Readonly<Record<string, string>> = { 'Polo Grounds': 'Polo Grounds IV (1923–63)' };
+
 export function getStadium(name: string): Stadium {
-  const stadium = stadiums.find((s) => s.name === name);
+  const stadium = stadiums.find((s) => s.name === (RENAMED[name] ?? name));
   if (!stadium) throw new Error(`Unknown stadium "${name}"`);
   return stadium;
 }

@@ -67,10 +67,13 @@ export function Badge({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
-/** A photo of the park with its credit. If it can't be loaded there's nothing here, and the drawing below still shows the field. */
-/** Every park, in groups, for a menu. */
-export const ParkOptions = () => <>{PARK_GROUPS.map(({ label, parks }) => <optgroup key={label} label={label}>{parks.map((s) => <option key={s.name}>{s.name}</option>)}</optgroup>)}</>;
+/** A park's name with any years in it kept on one line. */
+export const parkName = (name: string) => name.replace('–', '\u2060–\u2060');
 
+/** Every park, in groups, for a menu. A derby needs a wall to hit over. */
+export const ParkOptions = ({ walled = false }: { walled?: boolean }) => <>{PARK_GROUPS.map(({ label, parks }) => <optgroup key={label} label={label}>{parks.filter((s) => !(walled && s.open)).map((s) => <option key={s.name}>{s.name}</option>)}</optgroup>)}</>;
+
+/** A photo of the park with its credit. If it can't be loaded there's nothing here, and the drawing below still shows the field. */
 export function ParkPhoto({ stadium: { name } }: { stadium: Stadium }) {
   const [failed, setFailed] = useState('');
   const photo = PARK_PHOTOS[name];
@@ -79,8 +82,8 @@ export function ParkPhoto({ stadium: { name } }: { stadium: Stadium }) {
   const link = 'underline underline-offset-2';
   return (
     <figure className="mt-3">
-      <div className="aspect-video overflow-hidden rounded-xl bg-plate"><img key={name} src={photoUrl(photo)} alt={shows ? `${name}, ${shows}` : name} width={1280} height={720} decoding="async" className={`size-full object-cover ${photo.plate ? 'scale-[1.13]' : ''}`} onError={() => setFailed(name)} /></div>
-      <figcaption className="mt-1.5 text-sm text-dim">{shows && `${shows}. `}<a className={link} href={photoPage(photo)} target="_blank" rel="noreferrer">Photo</a> by {by}, {license ? <a className={link} href={`https://creativecommons.org/licenses/${license}/`} target="_blank" rel="noreferrer">{licenseName(license)}</a> : 'public domain'}</figcaption>
+      <div className="aspect-video overflow-hidden rounded-xl bg-plate"><img key={name} src={photoUrl(photo)} alt={shows ? `${name}, ${shows}` : name} width={1280} height={720} decoding="async" style={{ objectPosition: `50% ${photo.down ?? 50}%` }} className={`size-full object-cover ${photo.plate ? 'scale-[1.13]' : ''}`} onError={() => setFailed(name)} /></div>
+      <figcaption className="mt-1.5 text-sm text-dim">{shows && `${shows}. `}<a className={link} href={photoPage(photo)} target="_blank" rel="noreferrer">{photo.print ? 'Print' : 'Photo'}</a> by {by}, {license ? <a className={link} href={`https://creativecommons.org/licenses/${license}/`} target="_blank" rel="noreferrer">{licenseName(license)}</a> : 'public domain'}</figcaption>
     </figure>
   );
 }

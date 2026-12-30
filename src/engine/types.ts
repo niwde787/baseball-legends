@@ -29,6 +29,10 @@ export interface Stadium {
   dimensions: { left: number; leftCenter: number; center: number; rightCenter: number; right: number };
   /** How tall the wall is in each part of the outfield, in feet. */
   walls: { left: number; leftCenter: number; center: number; rightCenter: number; right: number };
+  /** No outfield wall. The dimensions only shape the drawing, and there's no derby here. */
+  open?: boolean;
+  /** A line of history for the park's own page. */
+  note?: string;
   /** Feet above sea level, where it's high enough to matter. */
   elevation?: number;
 }
