@@ -1,7 +1,6 @@
 import { Check, Copy, Share2, Wifi, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getPlayer } from '../engine/data/players';
-import { stadiums } from '../engine/data/stadiums';
 import { identities } from '../engine/data/teams';
 import { DRAFT_SLOTS, GRACE, moves, openSlots, otherSeat, pickName, replay, roomSeries, seatOf, tapeAt, type Chair, type Room, type RoomKind, type RoomState, type Seat } from '../engine/room';
 import { seriesMvp, seriesWinner, seriesWins, type Series } from '../engine/series';
@@ -11,7 +10,7 @@ import { PITCHER_SLOTS, type Player, type Slot, type Team } from '../engine/type
 import { hasRooms } from '../net/line';
 import { countGame, headToHead, reportGame, type Rival } from '../net/records';
 import { cleanCode, createRoom, openRoom, roomLink, savedRoom, saveRoom, type RoomLine, type Trouble, type View } from '../net/rooms';
-import { Badge, Portrait } from './art';
+import { Badge, ParkOptions, Portrait } from './art';
 import { Plate, Tabs } from './bits';
 import { holdFor, MvpCard, Playback } from './LiveGame';
 import { PlayerPicker } from './PlayerPicker';
@@ -61,7 +60,7 @@ function ChairForm({ rival, parkLabel, action, onDone, children }: { rival?: Cha
           ))}
         </div>
       </div>
-      <label className="block"><span className="mb-1 block font-semibold">{parkLabel}</span><select className="field" value={park} onChange={(e) => setPark(e.target.value)}>{stadiums.map((s) => <option key={s.name}>{s.name}</option>)}</select></label>
+      <label className="block"><span className="mb-1 block font-semibold">{parkLabel}</span><select className="field" value={park} onChange={(e) => setPark(e.target.value)}><ParkOptions /></select></label>
       {children}
       {problem && <p role="alert" className="font-semibold text-gold">{problem}</p>}
       <button className="btn btn-main w-full text-lg" disabled={busy}>{busy ? 'One moment' : action}</button>

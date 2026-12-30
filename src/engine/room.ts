@@ -1,4 +1,5 @@
 import { getPlayer, players } from './data/players';
+import { stadiums } from './data/stadiums';
 import { simulateGame } from './game';
 import { createRng } from './rng';
 import { playNext, type Series } from './series';
@@ -203,7 +204,7 @@ export function buildPrint(): string {
   const rng = createRng(1);
   const a = fillTeam(emptyTeam('A', 'Fenway Park'), { rng, style: 'best', eras: PRESETS[0]!.eras });
   const b = fillTeam(emptyTeam('B', 'Coors Field'), { rng, style: 'best', eras: PRESETS[3]!.eras, taken: rosterIds(a) });
-  const text = [1, 2, 3].map((seed) => JSON.stringify(simulateGame(a, b, { seed }).events)).join() + bestPick('series', a, new Set())?.id + players.map((p) => p.id + p.name).join();
+  const text = [1, 2, 3].map((seed) => JSON.stringify(simulateGame(a, b, { seed }).events)).join() + bestPick('series', a, new Set())?.id + players.map((p) => p.id + p.name).join() + JSON.stringify(stadiums);
   return (print = hash(text).toString(36));
 }
 

@@ -3,13 +3,13 @@ import { useState, type ReactNode } from 'react';
 import { eraEnvironments } from '../engine/data/history';
 import { HOLD } from '../engine/data/hold';
 import { getPlayer, players } from '../engine/data/players';
-import { getStadium, stadiums } from '../engine/data/stadiums';
+import { getStadium, PARK_GROUPS } from '../engine/data/stadiums';
 import { DEFENSE_WEIGHT, RELIEF_LIMITS } from '../engine/game';
 import { ARM_TRUST, BAT_TRUST, ERA_IDS, ERA_LABELS, FATIGUE, matchupRates, MEN_ON_SHARE, showWork, type Stat, type Work, type Working } from '../engine/matchup';
 import { seasonLine } from '../engine/projection';
 import { formatRate } from '../engine/stats';
 import type { Player, Stadium } from '../engine/types';
-import { Portrait } from './art';
+import { ParkOptions, Portrait } from './art';
 import { Tabs } from './bits';
 import { goCheck } from './route';
 
@@ -75,7 +75,7 @@ function Matchup() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Pick label="Hitter" player={batter}><select id="how-Hitter" className="field font-semibold" value={bat} onChange={(e) => setBat(Number(e.target.value))}>{hitters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Pick>
         <Pick label="Pitcher" player={pitcher}><select id="how-Pitcher" className="field font-semibold" value={arm} onChange={(e) => setArm(Number(e.target.value))}>{arms.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Pick>
-        <Pick label="Ballpark"><select id="how-Ballpark" className="field font-semibold" value={park} onChange={(e) => setPark(e.target.value)}><option value="">An average ballpark</option>{stadiums.map((s) => <option key={s.name}>{s.name}</option>)}</select></Pick>
+        <Pick label="Ballpark"><select id="how-Ballpark" className="field font-semibold" value={park} onChange={(e) => setPark(e.target.value)}><option value="">An average ballpark</option><ParkOptions /></select></Pick>
       </div>
 
       <div className="grid gap-x-10 gap-y-5 md:grid-cols-[1fr_auto]">
@@ -211,7 +211,8 @@ function Formulas() {
       <Section title="Ballparks">
         <Sum>Home run chance × the park’s home run factor<br />Hit chance × the average of its single, double and triple factors</Sum>
         <p>1 is average. Coors Field’s {getStadium('Coors Field').factors.hr} means 40% more home runs than a typical park.</p>
-        <Facts caption="Ballpark factors" head={['Ballpark', 'HR', '3B', '2B', '1B']} rows={stadiums.map(({ name, factors: f }) => [name, f.hr, f.triple, f.double, f.single])} />
+        <p>The 16 parks from the first version keep the game’s own round numbers. The rest are measured: Baseball Savant’s figures for 2024 to 2026 for today’s parks, and Seamheads’ figures for the classics as they stood in 1955. For Hiram Bithorn Stadium they come from Retrosheet’s logs of the 43 games the Montreal Expos played there, taken halfway back to average because that’s a small sample.</p>
+        {PARK_GROUPS.map(({ label, parks }) => <div key={label}><h3 className="mb-1.5 text-lg font-semibold">{label}</h3><Facts caption={`${label}: ballpark factors`} head={['Ballpark', 'HR', '3B', '2B', '1B']} rows={parks.map(({ name, factors: f }) => [name, f.hr, f.triple, f.double, f.single])} /></div>)}
       </Section>
 
       <Section title="Fielders and tired pitchers">

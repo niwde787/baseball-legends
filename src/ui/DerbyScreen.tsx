@@ -1,12 +1,12 @@
 import { Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
-import { getStadium, stadiums } from '../engine/data/stadiums';
+import { getStadium } from '../engine/data/stadiums';
 import { bonusDistance, champion, createDerby, DERBY_SIZES, derbyPool, MIN_HOMERS, nextMatch, playMatch, randomField, seedPlayer, type Derby, type DerbyRound, type DerbySize, type Homer, type Round } from '../engine/derby';
 import { createRng, randomSeed } from '../engine/rng';
 import { battingRating } from '../engine/teams';
 import type { Player, Stadium } from '../engine/types';
-import { Portrait } from './art';
+import { ParkOptions, Portrait } from './art';
 import { Ballpark, ground } from './Ballpark';
 import { TAGS, type FlightView, type Tag, type TagSpots } from './flightView';
 import { MvpCard } from './LiveGame';
@@ -42,7 +42,7 @@ export function DerbyScreen() {
           <li key={id}><button className="glass flex w-full items-center gap-3 rounded-sm p-2 text-left hover:bg-chalk/10" onClick={() => setEditing(i)}><Portrait player={getPlayer(id)} size={48} /><span className="flex-1"><span className="num block text-xl leading-tight">{getPlayer(id).name}</span><span className="text-dim">{getPlayer(id).batting!.hr} career homers</span></span><span className="text-base underline underline-offset-4">Change</span></button></li>
         ))}
       </ul>
-      <label className="block max-w-md"><span className="mb-1 block text-dim">Ballpark</span><select className="field" value={park} onChange={(e) => setPark(e.target.value)}>{stadiums.map((s) => <option key={s.name}>{s.name}</option>)}</select></label>
+      <label className="block max-w-md"><span className="mb-1 block text-dim">Ballpark</span><select className="field" value={park} onChange={(e) => setPark(e.target.value)}><ParkOptions /></select></label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-main" onClick={() => setDerby(createDerby(field, park))}>Start the derby</button>
         <button className="btn btn-line" onClick={() => setField(randomField(createRng(randomSeed()), size))}><Shuffle className="size-5" aria-hidden />New hitters</button>

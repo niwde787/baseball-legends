@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PARK_GROUPS } from '../engine/data/stadiums';
 import { identities } from '../engine/data/teams';
 import type { EraId, Player, Stadium } from '../engine/types';
 import { licenseName, PARK_PHOTOS, photoPage, photoUrl } from './parkPhotos';
@@ -67,6 +68,9 @@ export function Badge({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 /** A photo of the park with its credit. If it can't be loaded there's nothing here, and the drawing below still shows the field. */
+/** Every park, in groups, for a menu. */
+export const ParkOptions = () => <>{PARK_GROUPS.map(({ label, parks }) => <optgroup key={label} label={label}>{parks.map((s) => <option key={s.name}>{s.name}</option>)}</optgroup>)}</>;
+
 export function ParkPhoto({ stadium: { name } }: { stadium: Stadium }) {
   const [failed, setFailed] = useState('');
   const photo = PARK_PHOTOS[name];
@@ -75,7 +79,7 @@ export function ParkPhoto({ stadium: { name } }: { stadium: Stadium }) {
   const link = 'underline underline-offset-2';
   return (
     <figure className="mt-3">
-      <img key={name} src={photoUrl(photo)} alt={shows ? `${name}, ${shows}` : name} width={1280} height={720} decoding="async" className="aspect-video h-auto w-full rounded-xl bg-plate object-cover" onError={() => setFailed(name)} />
+      <div className="aspect-video overflow-hidden rounded-xl bg-plate"><img key={name} src={photoUrl(photo)} alt={shows ? `${name}, ${shows}` : name} width={1280} height={720} decoding="async" className={`size-full object-cover ${photo.plate ? 'scale-[1.13]' : ''}`} onError={() => setFailed(name)} /></div>
       <figcaption className="mt-1.5 text-sm text-dim">{shows && `${shows}. `}<a className={link} href={photoPage(photo)} target="_blank" rel="noreferrer">Photo</a> by {by}, {license ? <a className={link} href={`https://creativecommons.org/licenses/${license}/`} target="_blank" rel="noreferrer">{licenseName(license)}</a> : 'public domain'}</figcaption>
     </figure>
   );

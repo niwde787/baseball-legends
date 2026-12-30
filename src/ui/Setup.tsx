@@ -4,7 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, GripVertical, Lock, Plus, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { getPlayer } from '../engine/data/players';
-import { getStadium, stadiums } from '../engine/data/stadiums';
+import { getStadium, PARK_GROUPS } from '../engine/data/stadiums';
 import { identities } from '../engine/data/teams';
 import { createRng, randomSeed } from '../engine/rng';
 import { careerAverage, careerEra, formatRate } from '../engine/stats';
@@ -305,6 +305,7 @@ export function ParkFacts({ name }: { name: string }) {
 /** Every park, drawn to the same scale from its real dimensions. */
 function ParkGallery({ title, team, compact = false, onChange }: { title: string; team: Team; compact?: boolean; onChange: (name: string) => void }) {
   const chosen = getStadium(team.stadium);
+  const [group, setGroup] = useState(() => PARK_GROUPS.find((g) => g.parks.includes(chosen))!);
   return (
     <div className={compact ? '' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]'}>
       <div className={compact ? 'mb-4' : 'glass rounded-2xl p-4 lg:sticky lg:top-4'} aria-live="polite">
@@ -314,16 +315,19 @@ function ParkGallery({ title, team, compact = false, onChange }: { title: string
         <Ballpark stadium={chosen} labels className="mt-3 w-full rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a]" />
         <div className="mt-3"><ParkFacts name={chosen.name} /></div>
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Choose a park">
-        {stadiums.map((s) => (
-          <li key={s.name}>
-            <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a] p-3 text-left ring-1 ring-rail transition-shadow hover:ring-2 hover:ring-chalk/50 aria-pressed:ring-3 aria-pressed:ring-stitch">
-              <Ballpark stadium={s} className="w-full" />
-              <span className="leading-tight font-semibold">{s.name}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div>
+        <div role="group" aria-label="Show parks from" className="chips mb-3 w-fit max-w-full">{PARK_GROUPS.map((g) => <button key={g.label} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{g.label}</button>)}</div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Choose a park">
+          {group.parks.map((s) => (
+            <li key={s.name}>
+              <button aria-label={s.name} aria-pressed={s.name === chosen.name} onClick={() => onChange(s.name)} className="flex h-full w-full flex-col justify-between gap-2 rounded-xl bg-linear-to-b from-[#0a1226] to-[#14285a] p-3 text-left ring-1 ring-rail transition-shadow hover:ring-2 hover:ring-chalk/50 aria-pressed:ring-3 aria-pressed:ring-stitch">
+                <Ballpark stadium={s} className="w-full" />
+                <span className="leading-tight font-semibold">{s.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

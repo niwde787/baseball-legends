@@ -12,6 +12,8 @@ export interface ParkPicture {
   shows?: string;
   /** Too small for Wikimedia to scale to 1280 wide, so the original is used. */
   small?: boolean;
+  /** Shows it slightly larger, to hide the dark edges of an old glass plate. */
+  plate?: boolean;
 }
 
 export const PARK_PHOTOS: Readonly<Record<string, ParkPicture>> = {
@@ -31,6 +33,30 @@ export const PARK_PHOTOS: Readonly<Record<string, ParkPicture>> = {
   "Sportsman's Park": { dir: '2/2d', file: "Sportsman's_Park_1946_World_Series-1.jpg", by: 'Gerald Massie, Missouri State Archives', shows: '1946 World Series', small: true },
   'Wrigley Field': { dir: 'c/c9', file: 'Wrigley_Field_in_line_with_sign.jpg', by: 'Sea Cow', license: 'by-sa/4.0' },
   'Yankee Stadium': { dir: 'a/af', file: 'Yankee_Stadium_overhead_2010.jpg', by: 'vtravelled.com', license: 'by/2.0' },
+  'American Family Field': { dir: '8/80', file: 'Cleveland_Guardians_vs._Milwaukee_Brewers_August_2024_01_(American_Family_Field).jpg', by: 'Michael Barera', license: 'by-sa/4.0' },
+  'Chase Field': { dir: 'a/a2', file: 'Reserve_A-10_Warthogs_Flyover_2023_World_Series_(8099146).jpg', by: 'Tyler J. Bolken, U.S. Air Force', shows: '2023 World Series' },
+  'Citi Field': { dir: '0/08', file: 'Citi_Field_Night_Game.jpg', by: 'Chris6d', license: 'by-sa/4.0' },
+  'Comerica Park': { dir: '0/06', file: 'Detroit_Tigers_opening_game_at_Comerica_Park,_2007.jpg', by: 'MJCdetroit', license: 'by-sa/3.0', small: true },
+  'Globe Life Field': { dir: 'a/a0', file: 'GlobeLifeField2021.jpg', by: 'slgckgc', license: 'by/2.0' },
+  'Great American Ball Park': { dir: '4/4a', file: '10Cincinnati_2015_(2).jpg', by: 'Laslovarga', license: 'by-sa/4.0' },
+  'loanDepot park': { dir: '5/53', file: 'LOAN_DEPOT_PARK.jpg', by: 'Ven-Lib', license: 'by-sa/4.0', small: true },
+  'Petco Park': { dir: '5/55', file: 'Petco_Park_Padres_Game.jpg', by: 'Mds08011', license: 'by/4.0' },
+  'Progressive Field': { dir: 'f/f1', file: 'Cleveland_Guardians_vs._New_York_Yankees_on_Oct_17_2024_(54102149292).jpg', by: 'Erik Drost', license: 'by/2.0' },
+  'Rate Field': { dir: '5/57', file: 'Chicago,_Illinois,_U.S._(2023)_-_062.jpg', by: 'Another Believer', license: 'by-sa/4.0' },
+  'Rogers Centre': { dir: '5/5a', file: 'Toronto_Blue_Jays_Rogers_Centre_-_54616837240.jpg', by: 'Erik Drost', license: 'by/4.0' },
+  'Sutter Health Park': { dir: 'e/e6', file: 'Sutter_Health_Park_aerial_view_2023_(Quintin_Soloviev).jpg', by: 'Quintin Soloviev', license: 'by/4.0' },
+  'T-Mobile Park': { dir: '1/10', file: 'SafecoFieldTop.jpg', by: 'Cacophony', license: 'by-sa/3.0' },
+  'Target Field': { dir: '1/17', file: 'Target_Field,_Minneapolis,_Minnesota_(43167053335).jpg', by: 'Ken Lund', license: 'by-sa/2.0' },
+  'Tropicana Field': { dir: '5/5e', file: 'PXL_20220528_205520913.jpg', by: 'Vmartin12', license: 'by-sa/4.0' },
+  'Truist Park': { dir: '0/04', file: 'Truist_Park_2025.jpg', by: 'TarheelBornBred' },
+  'Comiskey Park': { dir: 'c/cd', file: 'Comiskey_Park,_Chicago.jpg', by: 'Curt Teich & Company', shows: 'Vintage postcard' },
+  'Crosley Field': { dir: '6/6e', file: 'Crosley_Field_1969.jpg', by: 'Blake Bolinger', license: 'by/2.0', shows: '1969' },
+  'Ebbets Field': { dir: '7/78', file: 'Ebbets1913OpeningDay.jpg', by: 'an unknown photographer', shows: 'Opening day, 1913' },
+  'Forbes Field': { dir: 'd/d8', file: 'Forbes_Field_1910s_panorama-3.jpg', by: 'Detroit Publishing Co.', shows: 'The 1910s', plate: true },
+  'Old Yankee Stadium': { dir: '5/50', file: 'Yankee_Stadium,_4-3-23_LCCN2014715834.jpg', by: 'Bain News Service', shows: 'April 1923, just before it opened', plate: true },
+  'Shibe Park': { dir: '0/0a', file: 'Shibe_Park_1960.jpg', by: 'xnedski', license: 'by-sa/2.0', shows: '1960' },
+  'Tiger Stadium': { dir: '1/1d', file: 'Inside_Tiger_Stadium,_Detroit.jpg', by: 'RickDikeman', license: 'by-sa/3.0' },
+  'Hiram Bithorn Stadium': { dir: '0/07', file: 'Hiram_Bithorn_Stadium.jpg', by: 'Bryce Edwards', license: 'by/2.0' },
 };
 
 const HOST = 'https://thumb.wikimedia.org/wikipedia/commons/thumb';

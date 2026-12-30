@@ -75,6 +75,10 @@ npm run accuracy && npm test
 
 Player and league statistics: [Lahman Baseball Database](https://sabr.org/lahman-database/), 1871 to 2025, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Totals and league averages were computed from it for this game. Anything you publish that includes `data/players.ts` or `data/history.ts` needs to keep this credit and share that data under the same license.
 
+Ballparks: the original 16 keep the game's own factors. The rest use [Baseball Savant](https://baseballsavant.mlb.com/leaderboard/statcast-park-factors) for the parks in use today and the [Seamheads Ballparks Database](https://www.seamheads.com/ballparks/) for the classics. Hiram Bithorn Stadium's factors were worked out from Retrosheet game logs. Retrosheet asks for this notice to stay with anything made from its data:
+
+> The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
+
 ## Playing a friend
 
 Two people share a room by code or link, draft against each other, and watch the same game in step. It needs a free Firebase project:
