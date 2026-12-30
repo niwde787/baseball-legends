@@ -15,7 +15,7 @@ export function SeriesScreen() {
   return (
     <SeriesView series={series} kind="series" title="Best of seven">
       <button className="btn btn-main" onClick={startSeries}>Run it back</button>
-      <button className="btn btn-line" onClick={() => go('setup')}>Change teams</button>
+      <button className="btn btn-line" onClick={() => go('home')}>Home</button>
     </SeriesView>
   );
 }
