@@ -1,4 +1,4 @@
-import { checkSeasons, contexts } from './data/history';
+import { checkSeasons, contexts, unseenSeasons } from './data/history';
 import { players } from './data/players';
 import { stadiums } from './data/stadiums';
 import { simulateGame } from './game';
@@ -12,7 +12,7 @@ export interface SeasonCheck { season: string; real: number; simulated: number }
 
 /** Plays a real league season with average players and compares the scoring with what really happened. */
 export function checkSeason(season: string, games: number, rng: Rng): SeasonCheck {
-  const environment = checkSeasons[season]!;
+  const environment = (checkSeasons[season] ?? unseenSeasons[season])!;
   const team = fillTeam(emptyTeam('League', stadiums[0]!.name), { rng, style: 'random' });
   let runs = 0;
   for (let i = 0; i < games; i++) {
@@ -22,7 +22,7 @@ export function checkSeason(season: string, games: number, rng: Rng): SeasonChec
   return { season, real: environment.runs, simulated: runs / games / 2 };
 }
 
-const ownLeague = (c: { lg: readonly number[]; sd: readonly number[]; err: number; dp: number }): Environment => ({ lg: c.lg, sd: c.sd, sdArm: c.sd, err: c.err, dp: c.dp, runs: 0 });
+const ownLeague = (c: Omit<Environment, 'sdArm' | 'runs'>): Environment => ({ ...c, sdArm: c.sd, runs: 0 });
 
 export interface HitterCheck { player: Player; real: { avg: number; obp: number; slg: number; hr: number }; simulated: { avg: number; obp: number; slg: number; hr: number } }
 

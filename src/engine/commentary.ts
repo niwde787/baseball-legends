@@ -14,12 +14,16 @@ const LINES: Record<Outcome, readonly string[]> = {
   fieldersChoice: ['{b} grounds into a force and is safe at first.', 'They get the lead runner. {b} reaches on the fielder’s choice.'],
   doublePlay: ['{b} grounds to short... they turn two!', 'A tailor-made double-play ball off the bat of {b}, and they turn it.'],
   miscue: ['{b} is retired, but a wild throw lets the runners move up.', '{b} makes an out, and a throwing error moves everybody up.'],
+  bunt: ['{b} lays down a bunt and gives himself up to move the runner along.', 'A perfect sacrifice bunt from {b}.'],
   error: ['{b} hits a routine grounder, but it’s booted! He’s safe on the error.', 'The throw pulls the first baseman off the bag. Error, and {b} is on.'],
 };
 
 const GROUNDERS = ['{b} grounds out to second.', '{b} grounds out to short.', '{b} bounces to third. The throw beats him.', '{b} taps one to first.', '{b} hits a comebacker to {p}, who throws him out.'];
 
 export const describeSteal = (runner: string, safe: boolean, rng: Rng): string => pick(safe ? [`${runner} takes off... safe! He steals second.`, `${runner} swipes second.`] : [`${runner} takes off... and he's out trying to steal second.`, `${runner} is cut down at second.`], rng);
+
+/** A pitch that got away. */
+export const describeWild = (pitcher: string, runs: number, rng: Rng): string => `${pick([`${pitcher} throws one in the dirt and it gets away.`, `One gets past the catcher.`, `Wild pitch from ${pitcher}.`], rng)} ${runs ? 'A run scores.' : 'Everyone on base moves up.'}`;
 
 /** `grounder` keeps the words true to what the runners did. */
 export function describePlay(outcome: Outcome, batter: string, pitcher: string, runs: number, grounder: boolean, rng: Rng): string {

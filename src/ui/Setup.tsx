@@ -58,7 +58,7 @@ export function Setup() {
     : next ? 'Both sides are ready.' : mode === 'series' ? `${teams[0].name} host games 1, 2, 6 and 7.` : solo ? 'Nine rivals, 90 games, then a championship.' : `${teams[0].name} at ${teams[1].name}, ${teams[1].stadium}.`;
 
   return (
-    <div className="pb-32">
+    <div className="pb-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl text-dim">{COPY[mode].title}</h1>
         {!solo && step === 'lineup' && <button className="btn btn-line min-h-10 px-3.5" onClick={swapTeams}><ArrowLeftRight className="size-5" aria-hidden />Swap sides</button>}
@@ -99,7 +99,7 @@ export function Setup() {
         </>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/85 backdrop-blur-xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rail bg-board/85 backdrop-blur-xl px-4 pt-3 pb-(--dock-gap)">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <p className={`min-w-0 flex-1 text-sm leading-tight text-dim sm:text-base ${next && waiting.length === 0 ? 'max-sm:sr-only' : ''}`} role="status">{solo && next && waiting.length === 0 ? 'Your club is ready.' : status}</p>
           {at > 0 && <button className="btn btn-line shrink-0" onClick={() => goStep(STEPS[at - 1]!)}>Back</button>}
@@ -114,6 +114,9 @@ export function Setup() {
 
 function TeamPanel({ single, step, team, role, taken: rival, onChange }: { single: boolean; step: Step; team: Team; role: string; taken: Team; onChange: (team: Team) => void }) {
   const [slot, setSlot] = useState<Slot | null>(null);
+  const [picked, setPicked] = useState<{ id: string; roster: Team['roster'] } | null>(null);
+  // It stays marked until someone on the roster changes.
+  const quick = picked?.roster === team.roster ? picked : null;
   const taken = useMemo(() => rosterIds(rival), [rival]);
   const rating = teamRating(team);
   const slots = STEP_SLOTS[step];
@@ -154,10 +157,11 @@ function TeamPanel({ single, step, team, role, taken: rival, onChange }: { singl
               </button>
             ))}
           </div>
-          <p className="mb-2 text-dim">Start from a full roster, or pick your own.</p>
+          <p className="mb-2 text-dim" role="status">{quick ? 'Ready. You can still change anyone below.' : 'Start from a full roster, or pick your own.'}</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Quick teams">
-            {PRESETS.map((p) => <button key={p.id} className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(fill(blank, 'best', p.eras))}>{p.label}</button>)}
-            <button className="btn btn-line min-h-10 px-3.5" onClick={() => onChange(fill(blank, 'random'))}>Random</button>
+            {[...PRESETS, { id: 'random', label: 'Random', eras: undefined }].map(({ id, label, eras }) => (
+              <button key={id} className="btn btn-line min-h-10 px-3.5" aria-pressed={quick?.id === id} onClick={() => { const next = fill(blank, eras ? 'best' : 'random', eras); setPicked({ id, roster: next.roster }); onChange(next); }}>{label}</button>
+            ))}
           </div>
         </div>
       )}

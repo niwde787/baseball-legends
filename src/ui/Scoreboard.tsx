@@ -55,7 +55,7 @@ export function boardAt(events: PlayEvent[], count: number, names: { away: strin
     bat.line[bat.line.length - 1] = Number(bat.line.at(-1)) + (e.runs ?? 0);
     bat.runs = e.top ? e.score.away : e.score.home;
     if (e.outcome === 'single' || e.outcome === 'double' || e.outcome === 'triple' || e.outcome === 'homer') bat.hits = Number(bat.hits) + 1;
-    if (e.outcome === 'error' || e.outcome === 'miscue') field.errors = Number(field.errors) + 1;
+    if (e.error) field.errors = Number(field.errors) + 1;
   }
   return { away, home };
 }

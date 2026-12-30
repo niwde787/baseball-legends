@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkHitter, checkPitcher, checkSeason, fillerTeam, hitters, pitchers } from '../src/engine/accuracy';
-import { checkSeasons, contexts } from '../src/engine/data/history';
+import { checkSeasons, contexts, unseenSeasons } from '../src/engine/data/history';
 import { getPlayer, players } from '../src/engine/data/players';
 import { getStadium, stadiums } from '../src/engine/data/stadiums';
 import { champion, createDerby, DERBY_SIZES, nextMatch, playMatch, randomField } from '../src/engine/derby';
@@ -209,8 +209,15 @@ describe('historical accuracy', () => {
   it('scores runs the way real seasons did', () => {
     const rng = createRng(5);
     const checks = Object.keys(checkSeasons).map((s) => checkSeason(s, 1500, rng));
-    expect(miss(checks.map((c) => [c.real, c.simulated]))).toBeLessThan(0.25);
-    for (const c of checks) expect(Math.abs(c.real - c.simulated)).toBeLessThan(0.65);
+    expect(miss(checks.map((c) => [c.real, c.simulated]))).toBeLessThan(0.15);
+    for (const c of checks) expect(Math.abs(c.real - c.simulated)).toBeLessThan(0.35);
+  });
+
+  it('does as well on seasons that were never used to set it up', () => {
+    const rng = createRng(15);
+    const checks = Object.keys(unseenSeasons).map((s) => checkSeason(s, 1500, rng));
+    expect(Object.keys(unseenSeasons).some((s) => s in checkSeasons)).toBe(false);
+    expect(miss(checks.map((c) => [c.real, c.simulated]))).toBeLessThan(0.18);
   });
 
   it('plays hitters and pitchers close to their real careers', () => {
@@ -218,8 +225,10 @@ describe('historical accuracy', () => {
     const bats = hitters.filter((_, i) => i % 4 === 0).map((p) => checkHitter(p, 3000, rng, fillerTeam(rng, p.id)));
     expect(miss(bats.map((x) => [x.real.avg, x.simulated.avg]))).toBeLessThan(0.01);
     expect(miss(bats.map((x) => [x.real.slg, x.simulated.slg]))).toBeLessThan(0.022);
-    const arms = pitchers.filter((_, i) => i % 3 === 0).map((p) => checkPitcher(p, 250, rng, fillerTeam(rng, p.id)));
-    expect(miss(arms.map((x) => [careerEra(x.player.pitching!), x.simulated]))).toBeLessThan(0.45);
+    const arms = pitchers.map((p) => checkPitcher(p, 700, rng, fillerTeam(rng, p.id)));
+    expect(miss(arms.map((x) => [careerEra(x.player.pitching!), x.simulated]))).toBeLessThan(0.16);
+    // No lean toward hitters or pitchers.
+    expect(Math.abs(mean(arms.map((x) => x.simulated - careerEra(x.player.pitching!))))).toBeLessThan(0.05);
   });
 
   it('lets the men who ran, run', () => {

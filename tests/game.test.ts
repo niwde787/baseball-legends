@@ -28,10 +28,11 @@ describe('a simulated game', () => {
     });
   });
 
-  it('does not count walks, hit batters or sacrifice flies as at-bats', () => {
-    each((_, mine) => {
-      for (const s of Object.values(mine.stats)) {
-        expect(s.pa).toBe(s.ab + s.bb + s.hbp + s.sf);
+  it('does not count walks, hit batters or sacrifices as at-bats', () => {
+    each((g, mine) => {
+      for (const [id, s] of Object.entries(mine.stats)) {
+        const bunts = g.events.filter((e) => e.outcome === 'bunt' && e.batterId === Number(id)).length;
+        expect(s.pa).toBe(s.ab + s.bb + s.hbp + s.sf + bunts);
         expect(s.h).toBeLessThanOrEqual(s.ab);
       }
     });
@@ -110,6 +111,32 @@ describe('a simulated game', () => {
     expect(games.some((g) => sum(g.home, 'pEarned') < g.away.runs)).toBe(true);
   });
 
+  it('only bunts to move a runner, and only a man on base can move up on a wild pitch', () => {
+    let [bunts, wild, thrownOut, onWild] = [0, 0, 0, 0];
+    for (const g of games) g.events.forEach((e, i) => {
+      const before = g.events[i - 1];
+      if (/thrown out at/.test(e.text)) { thrownOut++; expect(['single', 'double', 'triple']).toContain(e.outcome); expect(e.outs).toBeGreaterThan(0); }
+      if (e.outcome === 'bunt') {
+        bunts++;
+        expect(before!.outs).toBeLessThan(2);
+        expect(before!.bases[0] ?? before!.bases[1]).not.toBeNull();
+        expect(e.outs).toBe(before!.outs + 1);
+      }
+      if (e.kind === 'wild') {
+        wild++;
+        onWild += e.runs!;
+        expect(before!.bases.some((b) => b !== null)).toBe(true);
+        expect(e.outs).toBe(before!.outs);
+        expect(e.runs).toBe(before!.bases[2] === null ? 0 : 1);
+      }
+    });
+    for (const n of [bunts, wild, thrownOut, onWild]) expect(n).toBeGreaterThan(100);
+  });
+
+  it('shows every error on the live scoreboard', () => {
+    for (const g of games) expect(g.events.filter((e) => e.error).length).toBe(g.away.errors + g.home.errors);
+  });
+
   it('accounts for every batter: he scores, makes an out, or is still on base', () => {
     for (const g of games) {
       let reached = 0;
@@ -118,8 +145,8 @@ describe('a simulated game', () => {
         const on = e.bases.filter((x) => x !== null);
         expect(new Set(on).size).toBe(on.length);
         if (e.kind === 'inning') { reached = on.length; runs = 0; }
-        if (e.kind !== 'play') continue;
-        reached++;
+        if (e.kind !== 'play' && e.kind !== 'wild') continue;
+        if (e.kind === 'play') reached++;
         runs += e.runs!;
         // A walk-off stops play the moment the winning run scores, with others still running.
         const ended = g.walkOff && e.inning === g.innings && !e.top && e.score.home > e.score.away;

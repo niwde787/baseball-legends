@@ -23,6 +23,7 @@ export function cuesFor(event: PlayEvent, { quick = false, homeWon = false } = {
     if (event.outs === 3 || event.bases.every((b) => b === null)) stop('cheerSmall', 0.2, 0.8); else crowd('cheerSmall', 0.2, 0.8);
     return cues;
   }
+  if (event.kind === 'wild') { crowd(event.runs ? 'cheerMedium' : 'cheerSmall', 0.2, 0.7); return cues; }
   if (event.kind !== 'play') return cues;
   const { outcome } = event;
   const runs = event.runs ?? 0;

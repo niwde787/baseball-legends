@@ -61,11 +61,11 @@ export interface StatLine {
 }
 
 export type Side = 'away' | 'home';
-export type Outcome = 'walk' | 'hitByPitch' | 'strikeout' | 'homer' | 'triple' | 'double' | 'single' | 'error' | 'miscue' | 'out' | 'sacFly' | 'fieldersChoice' | 'doublePlay';
+export type Outcome = 'walk' | 'hitByPitch' | 'strikeout' | 'homer' | 'triple' | 'double' | 'single' | 'error' | 'miscue' | 'out' | 'sacFly' | 'fieldersChoice' | 'doublePlay' | 'bunt';
 
 /** One entry in the play-by-play, with everything needed to redraw the scoreboard at that moment. */
 export interface PlayEvent {
-  kind: 'play' | 'steal' | 'pitching' | 'inning' | 'final';
+  kind: 'play' | 'steal' | 'wild' | 'pitching' | 'inning' | 'final';
   text: string;
   inning: number;
   top: boolean;
@@ -73,6 +73,8 @@ export interface PlayEvent {
   bases: (number | null)[];
   score: { away: number; home: number };
   outcome?: Outcome;
+  /** The fielders were charged with an error, whatever else happened. */
+  error?: boolean;
   batterId?: number;
   pitcherId?: number;
   pitches?: number;

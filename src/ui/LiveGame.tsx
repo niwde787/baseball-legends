@@ -145,7 +145,7 @@ function ScoreHeader({ event, away, home, done, place }: { event: PlayEvent; awa
 }
 
 const HITS = new Set(['single', 'double', 'triple', 'homer']);
-const NOT_AT_BAT = new Set(['walk', 'hitByPitch', 'sacFly']);
+const NOT_AT_BAT = new Set(['walk', 'hitByPitch', 'sacFly', 'bunt']);
 
 function Situation({ events, shown }: { events: PlayEvent[]; shown: number }) {
   const event = events[shown - 1]!;

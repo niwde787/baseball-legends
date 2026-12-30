@@ -1,10 +1,11 @@
 import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { eraEnvironments } from '../engine/data/history';
+import { HOLD } from '../engine/data/hold';
 import { getPlayer, players } from '../engine/data/players';
 import { getStadium, stadiums } from '../engine/data/stadiums';
 import { DEFENSE_WEIGHT, RELIEF_LIMITS } from '../engine/game';
-import { ARM_TRUST, BAT_TRUST, ERA_IDS, ERA_LABELS, FATIGUE, matchupRates, showWork, type Stat, type Work, type Working } from '../engine/matchup';
+import { ARM_TRUST, BAT_TRUST, ERA_IDS, ERA_LABELS, FATIGUE, matchupRates, MEN_ON_SHARE, showWork, type Stat, type Work, type Working } from '../engine/matchup';
 import { seasonLine } from '../engine/projection';
 import { formatRate } from '../engine/stats';
 import type { Player, Stadium } from '../engine/types';
@@ -69,7 +70,7 @@ function Matchup() {
     <section aria-labelledby="matchup" className="glass space-y-6 rounded-2xl p-4 sm:p-6">
       <div>
         <h2 id="matchup" className="text-2xl sm:text-3xl">Work out a matchup</h2>
-        <p className="mt-2 max-w-[62ch] text-dim">Pick any two players. These are the same numbers a game uses, with a rested pitcher and average fielders.</p>
+        <p className="mt-2 max-w-[62ch] text-dim">Pick any two players. These are the same numbers a game uses, with a rested pitcher and average fielders, before anyone is on base.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Pick label="Hitter" player={batter}><select id="how-Hitter" className="field font-semibold" value={bat} onChange={(e) => setBat(Number(e.target.value))}>{hitters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Pick>
@@ -183,6 +184,8 @@ function Facts({ caption, head, rows }: { caption: string; head: string[]; rows:
 }
 
 const GLOVES = Object.entries(DEFENSE_WEIGHT).filter(([, w]) => w > 0).toSorted((a, b) => b[1] - a[1]);
+const ranked = Object.entries(HOLD).map(([id, x]): [string, number] => [getPlayer(Number(id)).name, x]).toSorted((a, b) => b[1] - a[1]);
+const HOLDERS = [...ranked.slice(0, 5), ...ranked.slice(-3)].map(([name, x]) => [name, signed(x)]);
 const TIRED = ['Rested', 'Past limit', '20% past'];
 
 function Formulas() {
@@ -229,12 +232,26 @@ function Formulas() {
       <Section title="Balls in play and baserunning">
         <p>Speed is rated from 1 to 10, and 5 is ordinary. Each point above or below 5 changes the chance.</p>
         <Facts caption="Baserunning chances" head={['Play', 'Chance', 'Per speed point']} rows={[
-          ['Scores from second on a single', '56%', '5%'], ['First to third on a single', '26%', '4%'], ['Scores from first on a double', '40%', '5%'], ['Scores from third on a deep fly', '50%', '4%'], ['Double play on a grounder', '46%', '−4.5%'],
+          ['Scores from second on a single', '58%', '5%'], ['First to third on a single', '28%', '4%'], ['Scores from first on a double', '42%', '5%'], ['Scores from third on a deep fly', '85%', '3%'], ['Double play on a grounder', '50%', '−5%'],
         ]} />
-        <p>With two outs, runners go on contact, which adds 12 points to the first three. A man on first only tries for third if it’s open. The double play chance is also multiplied by how often that league turned them compared with today, and stays between 10% and 68%.</p>
-        <p>45% of balls in play that aren’t hits are grounders and 37% are deep enough flies to score a runner from third. When a grounder with a man on first isn’t a double play, 55% of the time the defense takes the lead runner. About 60% of errors put the batter on, and the rest let runners move up.</p>
-        <Sum>Steal success = (steals + 14) ÷ (steals + caught + 20)<br />Steal tries = (career steals ÷ success) ÷ times on first base × 1.22</Sum>
+        <p>With two outs, runners go on contact, which adds 12 points to the first three. A man on first only tries for third if it’s open. The double play chance also depends on how often his league turned them compared with today, and stays between 10% and 68%.</p>
+        <p>45% of balls in play that aren’t hits are grounders and 37% are deep enough flies to score a runner from third. A runner on second tags up and takes third on 40% of those flies. When a grounder with a man on first isn’t a double play, 55% of the time the defense takes the lead runner. About 60% of errors put the batter on, and the rest let runners move up.</p>
+        <Sum>Steal success = (steals + 20 × league success) ÷ (steals + caught + 20)<br />Steal tries = (career steals ÷ success) ÷ times on first base ÷ 0.88</Sum>
         <p>A runner on first can go when second is open. He runs a quarter as often once the score is more than four runs apart.</p>
+      </Section>
+
+      <Section title="Bunts, wild pitches and outs on the bases">
+        <p>These come from the leagues each player was in, because they changed a lot over time and decide how many runs a rally is worth.</p>
+        <Facts caption="What happened between hits in each era" head={['Era', 'Bunt', 'Steal', 'Safe', 'Out', 'Wild']} rows={ERA_IDS.map((e) => { const x = eraEnvironments[e]; const one = (n: number) => (n * 100).toFixed(1); return [ERA_LABELS[e], one(x.bunt), one(x.steal[0]!), Math.round(x.steal[1]! * 100), one(x.runOut), one(x.wild)]; })} />
+        <p>All of these are percentages. Bunt is sacrifices per trip to the plate. Steal is tries per time on first, and Safe is how many worked. Out is runners thrown out on the bases, other than stealing, per runner. Wild is wild pitches, balks and passed balls per batter.</p>
+        <p>A hitter bunts as often as he really did, and a pitcher has his own wild pitches. Where more runners were thrown out, more were also taking the extra base, so their chances go up by five points for each extra point of outs.</p>
+      </Section>
+
+      <Section title="Pitching with men on base">
+        <p>Some pitchers gave up fewer runs than their hits and walks suggest, usually because they were better with men on. Others were the opposite. The engine plays each pitcher without this, compares the result with his real ERA, and works out how much he must have changed.</p>
+        <Sum>With men on: his edge + {(1 - MEN_ON_SHARE).toFixed(2)} × his number<br />Bases empty: his edge − {MEN_ON_SHARE} × his number</Sum>
+        <p>The two balance out, so his overall walks, strikeouts, homers and hits stay the same. The number is never more than 0.35 either way, and a short career is pulled toward zero. For Negro League pitchers, some of it may come from games that were never recorded.</p>
+        <Facts caption="Pitchers who changed the most with men on" head={['Pitcher', 'His number']} rows={HOLDERS} />
       </Section>
 
       <Section title="Pitch limits and the bullpen">
@@ -264,9 +281,10 @@ function Formulas() {
       </Section>
 
       <Section title="How close it gets to history">
-        <p>The engine replayed 210 hitters’ careers, 74 pitchers’ careers and 16 real league seasons against the leagues they played in. These are the average misses.</p>
-        <Facts caption="Average miss against history" head={['', 'Average miss']} rows={[['Batting average', '.005'], ['On-base percentage', '.005'], ['Slugging', '.010'], ['Home runs per 650 times up', '1.1'], ['Pitcher’s ERA', '0.24'], ['Runs per team per game', '0.16']]} />
-        <p>Pitchers’ ERAs come out about 0.19 too high on average, and games from before 1955 score a little more than they really did. The biggest gap is 1913, by half a run a game.</p>
+        <p>The engine replayed 210 hitters’ careers, 74 pitchers’ careers and 33 real league seasons against the leagues they played in. These are the average misses.</p>
+        <Facts caption="Average miss against history" head={['', 'Average miss']} rows={[['Batting average', '.005'], ['On-base percentage', '.005'], ['Slugging', '.011'], ['Home runs per 650 times up', '1.1'], ['Pitcher’s ERA', '0.06'], ['Runs per team, 16 seasons used to set it up', '0.06'], ['Runs per team, 17 seasons it never saw', '0.09']]} />
+        <p>The 17 unseen seasons are the honest test, because nothing in the engine was set using them. The biggest gap is 1905, at a quarter of a run a game too low.</p>
+        <p>ERAs match this closely because of each pitcher’s number with men on base. From his walks, strikeouts, homers and hits alone, the average miss is 0.14. A few short-career relievers still come out about 0.2 too high.</p>
         <p>Speed and fielding ratings are the game’s own, not from the record. Left- and right-handed matchups, weather and injuries aren’t included. Negro League statistics cover recorded games only.</p>
         <button className="btn btn-line" onClick={goCheck}>Run the history check yourself</button>
       </Section>

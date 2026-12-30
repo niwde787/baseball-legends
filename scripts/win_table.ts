@@ -20,7 +20,7 @@ for (let g = 0; g < GAMES; g++) {
     if (e.kind === 'inning') side = e.top ? 'away' : 'home';
     // Innings nine and later can stop early, so they would undercount.
     if (e.inning > 8) break;
-    if (e.outs < 3 && (e.kind === 'inning' || e.kind === 'play' || e.kind === 'steal')) half.push({ at: situation(e.bases, e.outs), runs: e.score[side] });
+    if (e.outs < 3 && (e.kind === 'inning' || e.kind === 'play' || e.kind === 'steal' || e.kind === 'wild')) half.push({ at: situation(e.bases, e.outs), runs: e.score[side] });
     else if (e.outs >= 3) close(e.score[side]);
   }
 }

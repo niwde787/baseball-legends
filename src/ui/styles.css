@@ -15,11 +15,16 @@
   --color-stitch: #e02a37;
 }
 
+/* iPhones keep the bottom strip of the screen for their own toolbar, so a button there needs a second tap. This stays clear of it. */
+:root { --dock-gap: 0.75rem; }
+@media (pointer: coarse) { :root { --dock-gap: 2.75rem; } }
+
 @layer base {
   html { background: var(--color-board); color-scheme: dark; -webkit-text-size-adjust: 100%; }
   body { @apply min-h-dvh font-sans text-chalk antialiased; font-size: 1rem; line-height: 1.5; font-stretch: 96%; background: radial-gradient(120% 90% at 85% -10%, #1b2d5c 0%, transparent 60%) no-repeat; }
   h1, h2, h3 { font-stretch: 116%; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; text-wrap: balance; }
-  button, select, summary, [role='tab'] { cursor: pointer; }
+  /* Quick taps are taps, not the start of a zoom. */
+  button, select, summary, a, [role='tab'] { cursor: pointer; touch-action: manipulation; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
   dialog { margin: auto; }
@@ -37,6 +42,7 @@
   .btn-main:hover:not(:disabled) { background: #f23c49; }
   .btn-line { background: rgb(170 195 255 / 0.1); }
   .btn-line:hover:not(:disabled) { background: rgb(170 195 255 / 0.2); }
+  .btn[aria-pressed='true'] { background: var(--color-chalk); color: var(--color-navy); }
   .chip { @apply inline-flex min-h-10 items-center rounded-lg px-3.5 font-semibold text-dim transition-colors; }
   .chip:hover { color: var(--color-chalk); background: rgb(170 195 255 / 0.1); }
   .chip[aria-pressed='true'], .chip[aria-selected='true'] { background: var(--color-chalk); color: var(--color-navy); }

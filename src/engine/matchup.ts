@@ -1,4 +1,5 @@
 import { contexts, eraEnvironments } from './data/history';
+import { HOLD } from './data/hold';
 import type { EraId, Player, Stadium } from './types';
 
 /**
@@ -18,12 +19,22 @@ export interface Environment {
   dp: number;
   /** Real runs per team per game. */
   runs: number;
+  /** Sacrifice bunts per plate appearance. */
+  bunt: number;
+  /** Steal tries per time on first, and the share that worked. */
+  steal: readonly number[];
+  /** Runners thrown out on the bases, other than stealing, per runner who reached. */
+  runOut: number;
+  /** Wild pitches, passed balls and balks per batter. */
+  wild: number;
 }
+/** What the leagues he played in were like between hits. */
+type Moves = Pick<Environment, 'err' | 'dp' | 'bunt' | 'steal' | 'runOut' | 'wild'>;
 export interface PlayerContext {
-  /** The average hitter in the leagues and years he played. `so` is his known strikeouts, those plate appearances, and the league rate over them. */
-  bat?: { lg: Seven; sd: Seven; err: number; dp: number; so: Seven; cs: Seven };
-  /** `cmp` is what the average pitcher allowed. `lg` is what hitters did, once pitchers' own at-bats are left out. */
-  arm?: { cmp: Seven; lg: Seven; sd: Seven; err: number; dp: number };
+  /** The average hitter in the leagues and years he played, and how often he himself bunted. `so` is his known strikeouts, those plate appearances, and the league rate over them. */
+  bat?: Moves & { lg: Seven; sd: Seven; so: Seven; cs: Seven };
+  /** `cmp` is what the average pitcher allowed, and `wild` is his own. `lg` is what hitters did, once pitchers' own at-bats are left out. */
+  arm?: Moves & { cmp: Seven; lg: Seven; sd: Seven };
 }
 
 export const ERA_LABELS: Record<EraId, string> = {
@@ -38,13 +49,15 @@ const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(
 /** What he did, how many chances he had, and what an average player did in the same leagues. */
 export interface OnRecord { made: number; tries: number; league: number }
 /** A player's gap from his own league in log-odds, before any adjustment. */
-interface Edge { gap: Seven; sd: Seven; lg: Seven; err: number; dp: number; record?: readonly OnRecord[] }
+interface Edge extends Moves { gap: Seven; sd: Seven; lg: Seven; /** How much better he pitched with men on base. */ hold: number; record?: readonly OnRecord[] }
 
 // Every rate is nudged toward league average, as if he had a few more ordinary games on his record.
 // It doesn't touch a full career. It matters for someone with only a few hundred recorded at-bats.
 export const BAT_TRUST = [40, 80, 20, 55, 250, 80, 80] as const;
 export const ARM_TRUST: readonly number[] = [60, 200, 25, 400, 900];
 const gapFrom = (made: number, tries: number, league: number, trust: number) => logit((made + league * trust) / (tries + trust)) - logit(league);
+
+const moves = ({ err, dp, bunt, steal, runOut, wild }: Moves): Moves => ({ err, dp, bunt, steal, runOut, wild });
 
 const batEdges = new Map<number, Edge>();
 const armEdges = new Map<number, Edge>();
@@ -65,7 +78,7 @@ export function batterEdge(player: Player): Edge {
   const made = [b.bb, b.hbp, 0, b.hr, other, b.d, b.t];
   const record = c.lg.map((league, i): OnRecord => (i === SO ? { made: knownSo, tries: knownPa, league: knownPa > 0 ? leagueSo : league } : { made: made[i]!, tries: tries[i]!, league }));
   const gap = record.map((r, i) => (i === SO ? soGap : gapFrom(r.made, r.tries, r.league, BAT_TRUST[i]!)));
-  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp, record };
+  const edge = { ...moves(c), gap, sd: c.sd, lg: c.lg, hold: 0, record };
   batEdges.set(player.id, edge);
   return edge;
 }
@@ -80,7 +93,7 @@ export function pitcherEdge(player: Player): Edge {
   const pairs = [[p.bb, p.bf], [p.hbp, p.bf], [p.so, p.bf], [p.hr, p.bf], [p.h - p.hr, inPlay]] as const;
   const record = pairs.map(([made, tries], i): OnRecord => ({ made, tries, league: c.cmp[i]! }));
   const gap = [...record.map((r, i) => gapFrom(r.made, r.tries, r.league, ARM_TRUST[i]!)), 0, 0];
-  const edge = { gap, sd: c.sd, lg: c.lg, err: c.err, dp: c.dp, record };
+  const edge = { ...moves(c), gap, sd: c.sd, lg: c.lg, hold: HOLD[player.id] ?? 0, record };
   armEdges.set(player.id, edge);
   return edge;
 }
@@ -91,13 +104,16 @@ export interface MatchupContext {
   defense?: number;
   /** 0 = fresh, 1 = past his limit, 2 = well past it. */
   fatigue?: 0 | 1 | 2;
+  /** Whether anyone is on base. Leave it out for his overall chances. */
+  menOn?: boolean;
 }
 
 /**
  * `bb`, `hbp`, `so` and `hr` are per plate appearance. `hit` and `error` are per ball in play that isn't a homer.
  * `double` and `triple` are shares of the non-homer hits. `doublePlay` scales the chance of two on a grounder.
+ * `bunt` is sacrifices per plate appearance, `runOut` is outs on the bases per runner, and `wild` is pitches that get away per batter.
  */
-export interface MatchupRates { bb: number; hbp: number; so: number; hr: number; hit: number; double: number; triple: number; error: number; doublePlay: number }
+export interface MatchupRates { bb: number; hbp: number; so: number; hr: number; hit: number; double: number; triple: number; error: number; doublePlay: number; bunt: number; runOut: number; wild: number }
 
 export const FATIGUE = [
   { bb: 0, so: 0, hr: 1, hit: 0 },
@@ -106,10 +122,17 @@ export const FATIGUE = [
 ] as const;
 export const AVERAGE_DEFENSE = 7;
 const TODAY_DP = 0.0782;
+const TODAY_IN_PLAY = 0.676;
+/**
+ * Some pitchers gave up fewer runs than their hits, walks and homers suggest, because they were at their best with men
+ * on base. `hold` moves some of his good results there and takes the same amount away with the bases empty, so his
+ * overall numbers don't change.
+ */
+export const MEN_ON_SHARE = 0.44;
 
 /** An average player from a given league. */
-const averageBat = (e: Environment): Edge => ({ gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sd, lg: e.lg, err: e.err, dp: e.dp });
-const averageArm = (e: Environment): Edge => ({ gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sdArm, lg: e.lg, err: e.err, dp: e.dp });
+const averageBat = (e: Environment): Edge => ({ ...moves(e), gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sd, lg: e.lg, hold: 0 });
+const averageArm = (e: Environment): Edge => ({ ...moves(e), gap: [0, 0, 0, 0, 0, 0, 0], sd: e.sdArm, lg: e.lg, hold: 0 });
 
 /**
  * Chances for one plate appearance.
@@ -134,7 +157,7 @@ export function leagueRates(e: Environment, players: { batter?: Player; pitcher?
 export function ownLeagueRates(player: Player, side: 'bat' | 'arm'): MatchupRates {
   const edge = side === 'bat' ? batterEdge(player) : pitcherEdge(player);
   const sd = [...edge.sd, 1, 1];
-  const league: Environment = { lg: edge.lg, sd, sdArm: sd, err: edge.err, dp: edge.dp, runs: 0 };
+  const league: Environment = { ...moves(edge), lg: edge.lg, sd, sdArm: sd, runs: 0 };
   return combine(side === 'bat' ? edge : averageBat(league), league, side === 'arm' ? edge : averageArm(league), league, {}, league);
 }
 
@@ -146,6 +169,9 @@ function weigh(i: number, bat: Edge, batEra: Environment, arm: Edge, armEra: Env
   const [batScale, armScale] = [batSpread / bat.sd[i]!, armSpread / (arm.sd[i] ?? 1)];
   return { level, batScale, armScale, total: level + bat.gap[i]! * batScale + arm.gap[i]! * armScale };
 }
+
+/** How often this pitcher lets one get away, per batter. */
+export const wildness = (pitcher: Player): number => pitcherEdge(pitcher).wild;
 
 export type Stat = 'bb' | 'hbp' | 'so' | 'hr' | 'hit' | 'double' | 'triple';
 /** One player's side of the sum. `rate` is his record with the average chances added. */
@@ -177,17 +203,23 @@ function combine(bat: Edge, batEra: Environment, arm: Edge, armEra: Environment,
   const single = Math.max(0.3, 1 - double - triple);
   const parkHits = single * park.single + double * park.double + triple * park.triple;
   const glove = ((context.defense ?? AVERAGE_DEFENSE) - AVERAGE_DEFENSE) * 0.035;
-  const err = meeting ? meeting.err : (bat.err + arm.err) / 2;
+  const middle = (key: 'err' | 'dp' | 'runOut') => (meeting ? meeting[key] : (bat[key] + arm[key]) / 2);
+  const hold = context.menOn === undefined ? 0 : arm.hold * (context.menOn ? 1 - MEN_ON_SHARE : -MEN_ON_SHARE);
+  const bb = clamp(sigmoid(odds(BB) + tired.bb - hold), 0.005, 0.32);
+  const hbp = clamp(sigmoid(odds(HBP)), 0.0005, 0.05);
+  const so = clamp(sigmoid(odds(SO) + tired.so + hold), 0.01, 0.58);
+  const hr = clamp(sigmoid(odds(HR) - hold) * tired.hr * park.hr, 0.0002, 0.15);
   return {
-    bb: clamp(sigmoid(odds(BB) + tired.bb), 0.005, 0.32),
-    hbp: clamp(sigmoid(odds(HBP)), 0.0005, 0.05),
-    so: clamp(sigmoid(odds(SO) + tired.so), 0.01, 0.58),
-    hr: clamp(sigmoid(odds(HR)) * tired.hr * park.hr, 0.0002, 0.15),
-    hit: clamp(sigmoid(odds(HIT) + tired.hit - glove) * (single + double + triple > 0 ? parkHits / (single + double + triple) : 1), 0.12, 0.48),
+    bb, hbp, so, hr,
+    hit: clamp(sigmoid(odds(HIT) + tired.hit - glove - hold) * (single + double + triple > 0 ? parkHits / (single + double + triple) : 1), 0.12, 0.48),
     double: (double * park.double) / parkHits,
     triple: (triple * park.triple) / parkHits,
-    error: err * Math.exp(-glove * 2),
-    doublePlay: (meeting ? meeting.dp : (bat.dp + arm.dp) / 2) / TODAY_DP,
+    error: middle('err') * Math.exp(-glove * 2),
+    // The more balls in play there were, the more chances for two, so the same total means each one was less likely.
+    doublePlay: (middle('dp') / TODAY_DP) * Math.sqrt(TODAY_IN_PLAY / (1 - bb - hbp - so - hr)),
+    bunt: bat.bunt,
+    runOut: middle('runOut'),
+    wild: arm.wild,
   };
 }
 
@@ -204,8 +236,8 @@ export function stealing(player: Player): { tries: number; success: number } {
   if (cached) return cached;
   const b = player.batting!;
   const [known, caught] = contexts[player.id]!.bat!.cs as [number, number];
-  // Being caught wasn't always recorded, so a thin record leans on the usual rate.
-  const success = (known + 14) / (known + caught + 20);
+  // Being caught wasn't always recorded, so a thin record leans on how often it worked in his leagues.
+  const success = (known + 20 * contexts[player.id]!.bat!.steal[1]!) / (known + caught + 20);
   const timesOnFirst = b.h - b.d - b.t - b.hr + b.bb + b.hbp;
   const result = { tries: clamp(b.sb / success / timesOnFirst, 0, 0.85), success: clamp(success, 0.45, 0.92) };
   steals.set(player.id, result);

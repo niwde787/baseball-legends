@@ -50,6 +50,10 @@ By default the game loads pictures from the `players`, `teams` and `stadiums` br
 
 Each player is measured against the average player in the exact leagues and years he played, weighted by playing time. When two players meet, each brings the edge he really had. If they're from different times, the edge is converted by how widely talent was spread in each: standing far above the league was more common in 1920 than it is now.
 
+Bunts, steals, runners thrown out, wild pitches and errors happen as often as they did in the leagues the players came from. Pitchers also have a small number for how much better or worse they were with men on base, worked out from their real ERAs by `scripts/hold.ts` and kept in `data/hold.ts`. `npx vite-node scripts/balance.ts` checks that hitters and pitchers meet on even terms.
+
+After changing how runs score in `game.ts`, run `scripts/hold.ts`, then `scripts/win_table.ts`, then `npm run accuracy`.
+
 Known limits: Negro League statistics are the recorded games only, and batter strikeouts there mostly weren't kept, so those hitters are given a league-average strikeout rate. Fielding and speed ratings are the game's own, not from the record. Steals come from real totals. Handedness, weather and injuries aren't modeled.
 
 Every game has a seed. The same teams with the same seed always play the same game.
