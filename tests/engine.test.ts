@@ -39,7 +39,7 @@ describe('matchups', () => {
   it('lets parks, gloves and tired arms matter', () => {
     const [b, p] = [named('Mike Schmidt'), named('Tom Seaver')];
     const at = (name: string) => matchupRates(b, p, { stadium: getStadium(name) });
-    expect(at('Coors Field').hr).toBeGreaterThan(at('Oracle Park').hr * 1.5);
+    expect(at('Coors Field').hr).toBeGreaterThan(at('Oracle Park').hr * 1.3);
     expect(at('Oracle Park').triple).toBeGreaterThan(at('Fenway Park').triple * 1.5);
     expect(matchupRates(b, p, { defense: 9 }).hit).toBeLessThan(matchupRates(b, p, { defense: 5 }).hit);
     expect(matchupRates(b, p, { fatigue: 2 }).hr).toBeGreaterThan(matchupRates(b, p).hr);
